@@ -1,0 +1,14 @@
+import { chromium } from '/home/claude/maqad/web/node_modules/playwright-core/index.mjs';
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+page.on('pageerror', e => console.log('PAGEERROR', e.message));
+page.on('console', m => console.log('console', m.type(), m.text()));
+await page.goto('http://localhost:4173/'); await page.waitForTimeout(500);
+await page.getByText('تجربة بدون حساب').click(); await page.waitForTimeout(600);
+await page.goto('http://localhost:4173/#shift'); await page.waitForTimeout(400);
+await page.locator('main input').first().fill('100');
+const btns = page.getByRole('button', { name: 'فتح الوردية' });
+console.log('buttons', await btns.count());
+await btns.last().click(); await page.waitForTimeout(500);
+console.log('KPIS', (await page.locator('.kpi').allInnerTexts()).join(' | '));
+await browser.close();
