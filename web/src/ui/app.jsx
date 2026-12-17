@@ -7,7 +7,9 @@ import { Customers, Memberships } from './people';
 import { Rooms, Lockers, Shift, Expenses } from './places';
 import { Dashboard, Reports } from './admin';
 import { Settings, SyncPage } from './settings';
-import { S, get, can, canAny, modOn, myBranches, currentBranch, setMeta, login, registerSpace, enterDemo, logout, relogin, me } from '../lib/store';
+import { Platform, leftText, dn } from './platform';
+import { S, get, can, canAny, modOn, myBranches, currentBranch, setMeta, login, registerSpace, enterDemo, logout, relogin, me, regInfo } from '../lib/store';
+import { waLink } from '../lib/util';
 import { seedDemo } from '../lib/demo';
 
 const ROUTES = {
@@ -23,6 +25,7 @@ const ROUTES = {
   reports: { l: 'التقارير', i: 'chart', ok: () => modOn('reports') && can('reports.view') },
   config: { l: 'الإعدادات', i: 'gear', ok: () => canAny('settings.manage', 'staff.manage', 'inventory.manage') },
   sync: { l: 'المزامنة والحساب', i: 'sync', ok: () => true },
+  platform: { l: 'إدارة المنصة', i: 'shield', ok: () => !!S.meta.is_pa && !S.meta.demo },
 };
 const MOBILE_BASE = ['home', 'customers', 'cafe', 'rooms', 'lockers', 'memberships'];
 const DEMO_ONLY = !!import.meta.env.VITE_DEMO_ONLY;
@@ -35,8 +38,8 @@ function SyncChip({ onClick }) {
   if (S.meta.demo) return <button class="sync" onClick={onClick}><span class="dot warn" />تجربة</button>;
   const online = navigator.onLine;
   const weak = st === 'offline';
-  const cls = !online ? 'off' : st === 'error' || st === 'auth' || st === 'errors' ? 'bad' : (pending || weak) ? 'warn' : '';
-  const label = !online ? 'بدون اتصال' : st === 'syncing' ? 'مزامنة…' : st === 'auth' ? 'سجّل الدخول' : weak ? (pending ? `${pending} بانتظار` : 'اتصال ضعيف') : pending ? `${pending} بانتظار` : 'متزامن';
+  const cls = !online ? 'off' : st === 'error' || st === 'auth' || st === 'errors' || st === 'blocked' ? 'bad' : (pending || weak) ? 'warn' : '';
+  const label = !online ? 'بدون اتصال' : st === 'syncing' ? 'مزامنة…' : st === 'auth' ? 'سجّل الدخول' : st === 'blocked' ? 'الحفظ متوقف' : weak ? (pending ? `${pending} بانتظار` : 'اتصال ضعيف') : pending ? `${pending} بانتظار` : 'متزامن';
   return <button class="sync" onClick={onClick} aria-label="حالة المزامنة"><span class={`dot ${cls}`} />{label}</button>;
 }
 
@@ -52,7 +55,7 @@ export function App() {
   const r = ROUTES[route] && ROUTES[route].ok() ? route : 'home';
   const bs = myBranches();
   const b = currentBranch();
-  const adminMode = r === 'dashboard' || r === 'reports' || r === 'config' || r === 'expenses';
+  const adminMode = r === 'dashboard' || r === 'reports' || r === 'config' || r === 'expenses' || r === 'platform';
   const navItems = Object.keys(ROUTES).filter(k => ROUTES[k].ok());
   // الجوال: 4 أزرار + المزيد؛ لصاحب صلاحية التقارير تظهر «الإدارة» بدل الزر الرابع
   const base = MOBILE_BASE.filter(k => ROUTES[k].ok());
@@ -75,6 +78,7 @@ export function App() {
         <button class={`more-btn ${!mobile.includes(r) ? 'on' : ''}`} onClick={() => go('more')}><Icon n="menu" /><span>المزيد</span></button>
       </nav>
       <main class="main">
+        {!S.meta.demo && r !== 'platform' && <SubBanner />}
         {route === 'more' ? <More items={navItems.filter(k => !mobile.includes(k))} go={go} /> : <>
           {r === 'home' && <Home go={go} />}
           {r === 'customers' && <Customers />}
@@ -88,12 +92,26 @@ export function App() {
           {r === 'reports' && <Reports />}
           {r === 'config' && <Settings />}
           {r === 'sync' && <SyncPage onExitDemo={exitDemo} />}
+          {r === 'platform' && <Platform />}
         </>}
       </main>
       {S.sync.state === 'auth' && !S.meta.demo && <Relogin />}
       <Toasts /><Dialogs />
     </div>
   );
+}
+
+// تنبيه اشتراك المساحة في المنصة (انتهاء قريب، سماح، إيقاف، انتظار موافقة)
+function SubBanner() {
+  const st = S.meta.space_status;
+  if (!st) return null;
+  const c = st.contact || {};
+  const contact = c.phone ? <a class="btn sm" href={waLink(c.phone, `مرحبًا، بخصوص اشتراك مساحة ${get('spaces', S.meta.space_id)?.name || ''} (${S.meta.space_code}) في مقعد`)} target="_blank" rel="noopener"><Icon n="msg" />تواصل مع الإدارة</a> : null;
+  const d = st.days_left;
+  if (st.block) return <div class="alert bad sub-banner"><Icon n="alert" /><div class="grow"><b>{st.block}</b><div class="small">بياناتك محفوظة وتستطيع تصفحها، لكن العمليات الجديدة لن تُرسل للخادم حتى تُحل المشكلة.{c.phone ? '' : ' تواصل مع إدارة المنصة.'}</div></div>{contact}</div>;
+  if (st.state === 'grace') return <div class="alert sub-banner"><Icon n="clock" /><div class="grow"><b>انتهى اشتراك المساحة</b><div class="small">يستمر الحفظ لمدة {dn(d + (st.grace_days || 0) + 1)} أخرى فقط. جدّد الاشتراك لتجنّب توقف الحفظ.</div></div>{contact}</div>;
+  if ((st.state === 'trial' && d <= 7) || (st.state === 'active' && d <= 5)) return <div class="alert info sub-banner"><Icon n="cal" /><div class="grow"><b>{st.state === 'trial' ? 'الفترة التجريبية' : 'الاشتراك'}: {leftText(d)}</b>{st.state === 'trial' && <div class="small">تواصل مع الإدارة لاختيار خطة ومتابعة العمل دون انقطاع.</div>}</div>{contact}</div>;
+  return null;
 }
 
 function More({ items, go }) {
@@ -128,6 +146,8 @@ function Auth() {
   const [v, setV] = useState({ space_code: (() => { try { return localStorage.getItem('maqad-last-code') || ''; } catch { return ''; } })(), username: '', password: '', space_name: '', owner_name: '', branch_name: '', phone: '', seed: true });
   const set = (k) => (e) => setV({ ...v, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const offline = !navigator.onLine;
+  const [reg, setReg] = useState(null);
+  useEffect(() => { if (mode === 'register' && !reg && !offline) regInfo().then(setReg).catch(() => setReg({ mode: 'open' })); }, [mode]);
   const doLogin = async (e) => {
     e.preventDefault(); setBusy(true);
     try { await login(v.space_code, v.username, v.password); try { localStorage.setItem('maqad-last-code', v.space_code.trim().toLowerCase()); } catch { /* */ } }
@@ -135,7 +155,7 @@ function Auth() {
   };
   const doRegister = async (e) => {
     e.preventDefault(); setBusy(true);
-    try { await registerSpace({ ...v, space_code: v.space_code.trim().toLowerCase(), username: v.username.trim().toLowerCase() }); toast('أُنشئت مساحتك، أهلًا بك', 'ok'); }
+    try { const r = await registerSpace({ ...v, space_code: v.space_code.trim().toLowerCase(), username: v.username.trim().toLowerCase() }); toast(r.approved === false ? 'أُنشئت مساحتك وهي بانتظار موافقة الإدارة' : 'أُنشئت مساحتك، أهلًا بك', 'ok'); }
     catch (err) { toast(err.message, 'bad'); } finally { setBusy(false); }
   };
   return (
@@ -157,6 +177,13 @@ function Auth() {
             <button type="button" class="btn ghost sm" onClick={async () => { await enterDemo(seedDemo); }}>تجربة بدون حساب</button></div>
         </form> : <form class="stack" onSubmit={doRegister}>
           <h2>مساحة جديدة</h2>
+          {reg?.mode === 'closed' ? <>
+            <div class="alert bad"><Icon n="lock" />التسجيل مغلق حاليًا. تواصل مع إدارة المنصة لتجهيز مساحة لك.</div>
+            {reg.contact?.phone && <a class="btn block" href={waLink(reg.contact.phone, 'مرحبًا، أرغب بفتح مساحة على نظام مقعد')} target="_blank" rel="noopener"><Icon n="msg" />تواصل عبر واتساب</a>}
+            <button type="button" class="btn ghost sm" onClick={() => setMode('login')}>لدي حساب — تسجيل الدخول</button>
+          </> : <>
+          {reg?.trial_days > 0 && <div class="alert info"><Icon n="cal" />تجربة مجانية لمدة {dn(Number(reg.trial_days))} بكل المزايا.</div>}
+          {reg?.mode === 'approval' && <div class="alert"><Icon n="shield" />تُراجع الإدارة المساحات الجديدة قبل تفعيلها، وسيصلك التفعيل بعد التسجيل.</div>}
           <Field label="اسم المساحة"><input value={v.space_name} onInput={set('space_name')} placeholder="مثال: مساحة النور للدراسة" required /></Field>
           <Field label="رمز المساحة (بالإنجليزية)" hint="يستخدمه موظفوك عند الدخول، مثل: nour-space"><input dir="ltr" autocapitalize="none" value={v.space_code} onInput={set('space_code')} pattern="[a-zA-Z0-9][a-zA-Z0-9\-]{2,29}" required /></Field>
           <Field label="اسم الفرع الأول"><input value={v.branch_name} onInput={set('branch_name')} placeholder="الفرع الرئيسي" /></Field>
@@ -164,10 +191,11 @@ function Auth() {
           <Field label="رقم جوالك"><input inputMode="tel" value={v.phone} onInput={set('phone')} placeholder="059xxxxxxx" /></Field>
           <Field label="اسم المستخدم (بالإنجليزية)"><input dir="ltr" autocapitalize="none" value={v.username} onInput={set('username')} placeholder="owner" required /></Field>
           <Field label="كلمة المرور (8 أحرف على الأقل)"><input type="password" dir="ltr" value={v.password} onInput={set('password')} minLength={8} required /></Field>
-          <Field label="رمز التسجيل (فقط إن طلبه منك مدير النظام)"><input dir="ltr" value={v.reg_key || ''} onInput={set('reg_key')} /></Field>
+          {reg?.mode === 'code' && <Field label="رمز التسجيل" hint="تحصل عليه من إدارة المنصة"><input dir="ltr" autocapitalize="none" value={v.reg_key || ''} onInput={set('reg_key')} required /></Field>}
           <label class="check"><input type="checkbox" checked={v.seed} onChange={set('seed')} />أضف أسعارًا ومنتجات مبدئية أعدّلها لاحقًا</label>
           <button class="btn pri block" disabled={busy || offline}>{busy ? 'جارٍ الإنشاء…' : 'إنشاء المساحة'}</button>
           <button type="button" class="btn ghost sm" onClick={() => setMode('login')}>لدي حساب — تسجيل الدخول</button>
+          </>}
         </form>}
       </div>
     </div>

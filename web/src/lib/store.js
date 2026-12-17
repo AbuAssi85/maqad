@@ -201,6 +201,7 @@ export async function syncNow({ full = false } = {}) {
       try { await idb.outbox.bulkDelete(done.map(o => o.seq)); } catch { /* */ }
       S.outbox = S.outbox.filter(o => !o.applied);
     }
+    if (data.status) await setMeta('space_status', data.status);
     await setMeta('cursor', data.cursor || 0);
     await setMeta('last_sync', new Date().toISOString());
     const staff = get('staff', S.meta.staff_id);
@@ -211,7 +212,7 @@ export async function syncNow({ full = false } = {}) {
     const raw = e?.message || String(e);
     const net = /abort|fetch|network|load failed|timeout/i.test(raw + (e?.name || ''));
     const msg = net ? 'الاتصال ضعيف أو منقطع — ستُعاد المحاولة تلقائيًا' : raw;
-    S.sync = { state: !net && /jwt|auth|token|42501/i.test(raw + (e?.code || '')) ? 'auth' : (net ? 'offline' : 'error'), error: msg };
+    S.sync = { state: e?.code === 'P0402' ? 'blocked' : !net && /jwt|auth|token|42501/i.test(raw + (e?.code || '')) ? 'auth' : (net ? 'offline' : 'error'), error: msg };
   } finally {
     running = false; notify();
     // إعادة محاولة سريعة بعد الفشل (5 ث ثم تتضاعف حتى دقيقة)، أو إرسال ما أُضيف أثناء المزامنة
@@ -233,6 +234,7 @@ export function startAutoSync() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
   setInterval(() => syncNow(), 20000);
   syncNow();
+  checkPA();
 }
 
 // ---------- الدخول والخروج ----------
@@ -262,8 +264,10 @@ export async function login(code, username, password) {
   await setMeta('staff_id', mine.staff.id);
   await setMeta('username', mine.staff.username);
   await setMeta('space_code', mine.space.code);
+  if (mine.status) await setMeta('space_status', mine.status);
   S.tables.spaces.set(mine.space.id, mine.space);
   S.tables.staff.set(mine.staff.id, mine.staff);
+  await checkPA();
   await syncNow({ full: true });
   if (S.sync.state === 'error') throw new Error(S.sync.error);
 }
@@ -324,4 +328,29 @@ export async function enterDemo(seedFn) {
   await setMeta('staff_id', ids.staff);
   await setMeta('branch_id', ids.branch);
   notify();
+}
+
+
+// ---------- إدارة المنصة ----------
+export async function checkPA() {
+  if (S.meta.demo || !S.meta.space_id || !navigator.onLine) return;
+  try {
+    const { data, error } = await sb().rpc('mq_pa_check');
+    if (!error) { await setMeta('is_pa', !!data); notify(); }
+  } catch { /* */ }
+}
+
+export async function pa(fn, args = {}) {
+  const { data, error } = await sb().rpc(fn, args);
+  if (error) {
+    const raw = error.message || String(error);
+    throw new Error(/fetch|network|load failed|abort|timeout/i.test(raw) ? 'تعذّر الاتصال — تحقق من الإنترنت' : raw);
+  }
+  return data;
+}
+
+export async function regInfo() {
+  const { data, error } = await sb().rpc('mq_reg_info');
+  if (error) throw new Error(error.message);
+  return data || { mode: 'open' };
 }

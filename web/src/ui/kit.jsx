@@ -62,7 +62,11 @@ export function Icon({ n, ...rest }) {
 
 // ---------- إشعارات ----------
 let pushToast = () => {};
-export const toast = (msg, kind = '') => pushToast({ msg, kind, id: Math.random() });
+export const toast = (msg, kind = '') => {
+  // المساحة موقوفة: ما يُحفظ يبقى على الجهاز حتى يُعاد التفعيل
+  if (kind === 'ok' && S.meta?.space_status?.block && !S.meta.demo && location.hash !== '#platform') msg = `${msg} — على الجهاز فقط، الحفظ على الخادم متوقف`;
+  pushToast({ msg, kind, id: Math.random() });
+};
 export function Toasts() {
   const [list, set] = useState([]);
   useEffect(() => {

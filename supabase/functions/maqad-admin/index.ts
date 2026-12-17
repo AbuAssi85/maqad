@@ -2,6 +2,7 @@
 // - register: تسجيل مساحة جديدة مع حساب المالك
 // - add_staff: إضافة موظف (يتطلب صلاحية staff.manage)
 // - reset_password: تغيير كلمة مرور موظف (يتطلب صلاحية staff.manage)
+// - pa_create_space / pa_reset_password / pa_delete_space: لمدير المنصة فقط
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = {
@@ -38,9 +39,9 @@ async function caller(req: Request) {
   return data.user;
 }
 
-async function register(b: Record<string, string | boolean>) {
-  const regKey = Deno.env.get("MAQAD_REGISTRATION_KEY");
-  if (regKey && b.reg_key !== regKey) throw new Fail("رمز التسجيل غير صحيح", 403);
+type Body = Record<string, unknown>;
+
+async function createSpace(b: Body, opts: { approved: boolean; plan?: string | null; months?: number | null }) {
   const code = String(b.space_code || "").trim().toLowerCase();
   const username = String(b.username || "").trim().toLowerCase();
   const password = String(b.password || "");
@@ -61,13 +62,66 @@ async function register(b: Record<string, string | boolean>) {
     const spaceId = await rpc<string>("mq_admin_register", {
       p_user: created.user.id, p_code: code, p_space_name: spaceName, p_owner_name: ownerName,
       p_username: username, p_branch_name: String(b.branch_name || ""), p_phone: b.phone ? String(b.phone) : null,
-      p_seed: b.seed !== false,
+      p_seed: b.seed !== false, p_approved: opts.approved, p_plan: opts.plan ?? null, p_months: opts.months ?? null,
     });
-    return { ok: true, space_id: spaceId, space_code: code, username };
+    return { ok: true, space_id: spaceId, space_code: code, username, approved: opts.approved };
   } catch (e) {
     await admin.auth.admin.deleteUser(created.user.id);
     throw e;
   }
+}
+
+async function register(b: Body) {
+  const reg = await rpc<{ mode?: string; code?: string | null }>("mq_admin_reg_settings", {});
+  const mode = reg?.mode || "open";
+  if (mode === "closed") throw new Fail("التسجيل مغلق حاليًا — تواصل مع إدارة المنصة لفتح مساحة لك", 403);
+  const given = String(b.reg_key || "").trim();
+  if (mode === "code" && given.toLowerCase() !== String(reg?.code || "").trim().toLowerCase())
+    throw new Fail("رمز التسجيل غير صحيح — اطلبه من إدارة المنصة", 403);
+  const envKey = Deno.env.get("MAQAD_REGISTRATION_KEY");
+  if (mode !== "code" && envKey && given !== envKey) throw new Fail("رمز التسجيل غير صحيح", 403);
+  return await createSpace(b, { approved: mode !== "approval" });
+}
+
+async function requirePA(req: Request) {
+  const user = await caller(req);
+  if (!(await rpc<boolean>("mq_admin_is_pa", { p_user: user.id }))) throw new Fail("هذا الإجراء لمدير المنصة فقط", 403);
+  return user;
+}
+
+async function paCreateSpace(req: Request, b: Body) {
+  const user = await requirePA(req);
+  const plan = b.plan_id && b.plan_id !== "trial" ? String(b.plan_id) : null;
+  const months = plan ? Math.max(1, Math.min(60, Number(b.months) || 1)) : null;
+  const res = await createSpace(b, { approved: true, plan, months });
+  await rpc("mq_admin_log", { p_by: user.id, p_action: "space.create", p_space: res.space_id, p_data: { code: res.space_code, plan, months } });
+  return res;
+}
+
+async function paResetPassword(req: Request, b: Body) {
+  const user = await requirePA(req);
+  const password = String(b.password || "");
+  if (password.length < 8) throw new Fail("كلمة المرور 8 أحرف على الأقل");
+  const rows = await rpc<Array<{ user_id: string; username: string; space_id: string; space_code: string }>>("mq_admin_pa_staff", { p_staff: String(b.staff_id || "") });
+  const t = rows?.[0];
+  if (!t?.user_id) throw new Fail("الحساب غير موجود", 404);
+  const { error } = await admin.auth.admin.updateUserById(t.user_id, { password });
+  if (error) throw new Fail(error.message);
+  await rpc("mq_admin_log", { p_by: user.id, p_action: "staff.password", p_space: t.space_id, p_data: { staff: t.username } });
+  return { ok: true };
+}
+
+async function paDeleteSpace(req: Request, b: Body) {
+  const user = await requirePA(req);
+  const spaceId = String(b.space_id || "");
+  const code = await rpc<string | null>("mq_admin_space_code", { p_space: spaceId });
+  if (!code) throw new Fail("المساحة غير موجودة", 404);
+  if (String(b.confirm || "").trim().toLowerCase() !== code) throw new Fail("اكتب رمز المساحة بالضبط لتأكيد الحذف");
+  const users = (await rpc<string[]>("mq_admin_space_users", { p_space: spaceId })) || [];
+  if (users.includes(user.id)) throw new Fail("لا يمكنك حذف المساحة المرتبط بها حسابك", 403);
+  await rpc("mq_admin_delete_space", { p_space: spaceId, p_by: user.id });
+  for (const id of users) { try { await admin.auth.admin.deleteUser(id); } catch { /* */ } }
+  return { ok: true, deleted_users: users.length };
 }
 
 async function addStaff(req: Request, b: Record<string, unknown>) {
@@ -133,6 +187,9 @@ Deno.serve(async (req) => {
       case "register": return json(await register(b));
       case "add_staff": return json(await addStaff(req, b));
       case "reset_password": return json(await resetPassword(req, b));
+      case "pa_create_space": return json(await paCreateSpace(req, b));
+      case "pa_reset_password": return json(await paResetPassword(req, b));
+      case "pa_delete_space": return json(await paDeleteSpace(req, b));
       default: throw new Fail("إجراء غير معروف");
     }
   } catch (e) {
