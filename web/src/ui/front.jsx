@@ -1,7 +1,7 @@
 // الاستقبال: الجلسات الحية، بدء جلسة، الكافيتريا
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
-import { useStore, useNow, Icon, Modal, Field, Money, Empty, CustomerPicker, toast, confirmBox, Seg } from './kit';
+import { useStore, useNow, Icon, Modal, Field, Money, Empty, CustomerPicker, toast, confirmBox, Seg, Opt } from './kit';
 import { Checkout, Receipt, MoneyAction } from './billing';
 import { S, live, get, can, modOn, currentBranch, me, save } from '../lib/store';
 import { money, fmtClock, fmtTime, greet, norm, initials, sum, startOfDay, r2, weekday, fmtDate, daysBetween, parseYmd } from '../lib/util';
@@ -63,9 +63,9 @@ export function Home({ go }) {
         <button class="btn big" onClick={() => go('customers')}><Icon n="users" />العملاء</button>
         {modOn('rooms') && can('rooms.manage') && <button class="btn big" onClick={() => go('rooms')}><Icon n="door" />حجز قاعة</button>}
       </div>
-      <div class="kpis">
-        <div class="kpi hero"><div class="k">موجودين الآن</div><div class="v num">{active}{seats ? <small style="font-size:15px;opacity:.8"> / {seats}</small> : ''}</div>
-          <div class="d">{seats ? `${Math.round(active / seats * 100)}% من المقاعد` : 'جلسة نشطة'}</div></div>
+      <div class="kpis k3">
+        <div class="kpi hero"><div class="k">موجودين الآن</div><div class="v"><span class="num">{active}</span>{seats ? <small style="font-size:14px;opacity:.85;font-weight:500"> من <span class="num">{seats}</span></small> : ''}</div>
+          <div class="d">{seats ? `${Math.round(active / seats * 100)}% إشغال` : 'جلسة نشطة'}</div></div>
         <div class="kpi"><div class="k">زيارات اليوم</div><div class="v num">{visits}</div></div>
         <div class="kpi"><div class="k">المُحصّل اليوم</div><div class="v"><Money v={collected} /></div></div>
       </div>
@@ -173,12 +173,14 @@ export function StartSession({ onClose, customerId }) {
         {debt > 0 && <div class="alert"><Icon n="alert" /><span class="grow">على العميل <b><Money v={debt} /></b> من زيارات سابقة</span>
           {can('payments.collect') && <button class="btn sm sun" onClick={() => setDebtUi(true)}>حصّل الآن</button>}</div>}
         {mems.length > 0 && <Field label="الاحتساب">
-          <div class="stack" style="gap:6px">
-            {mems.map(m => <label class="check card flat tight" key={m.id}><input type="radio" name="mem" checked={memId === m.id} onChange={() => setMemSel(m.id)} />
-              <span class="grow"><b>{m.name}</b> <span class="small muted">{membershipStatus(m).label}</span></span></label>)}
-            <label class="check card flat tight"><input type="radio" name="mem" checked={!memId} onChange={() => setMemSel('')} />بدون اشتراك (حسب السعر)</label>
+          <div class="opts">
+            {mems.map(m => <Opt key={m.id} name="mem" on={memId === m.id} onPick={() => setMemSel(m.id)} title={m.name} sub={membershipStatus(m).label} />)}
+            <Opt name="mem" on={!memId} onPick={() => setMemSel('')} title="بدون اشتراك" sub="يُحسب حسب سعر الساعة" />
           </div></Field>}
-        {!memId && <Field label="نوع التسعير"><Seg value={plan} onChange={setPlan} options={plans.map(p => [p.id, `${p.name} · ${money(p.hourly_rate)}/س`])} /></Field>}
+        {!memId && <Field label="نوع التسعير"><div class="opts">
+          {plans.map(p => <Opt key={p.id} name="plan" on={plan === p.id} onPick={() => setPlan(p.id)} title={p.name}
+            sub={`${p.daily_cap ? `سقف اليوم ${money(p.daily_cap)} · ` : ''}تقريب ${p.rounding_minutes} د`} price={`${money(p.hourly_rate)}/س`} />)}
+        </div></Field>}
         <Field label="رقم المقعد (اختياري)"><input value={seat} onInput={e => setSeat(e.target.value)} placeholder="مثال: 12" /></Field>
       </div>
       {debtUi && <MoneyAction customer={get('customers', cid)} mode="debt" onClose={() => setDebtUi(false)} />}
@@ -187,7 +189,7 @@ export function StartSession({ onClose, customerId }) {
 }
 
 // ---------------- الكافيتريا ----------------
-export function POSCore({ label, onSubmitCart }) {
+export function POSCore({ label, onSubmitCart, disabled }) {
   useStore();
   const b = currentBranch();
   const prods = live('products').sort((a, x) => (a.sort || 0) - (x.sort || 0));
@@ -229,7 +231,7 @@ export function POSCore({ label, onSubmitCart }) {
               <button class="btn icon sm" onClick={() => add(x.p, 1)} aria-label="زيادة">+</button></div>
             <Money v={x.qty * x.p.price} /></div>)}</div>}
         <div class="total"><span>المجموع</span><Money v={total} /></div>
-        <button class="btn pri block" disabled={!cart.length || busy} onClick={async () => {
+        <button class="btn pri block" disabled={!cart.length || busy || disabled} onClick={async () => {
           setBusy(true); try { await onSubmitCart(cart); setCart([]); } catch (e) { toast(e.message, 'bad'); } finally { setBusy(false); }
         }}>{label}</button>
       </div>
@@ -253,8 +255,8 @@ export function Cafe() {
   return (
     <div class="stack" style="gap:16px">
       <h1>الكافيتريا</h1>
-      <div class="card stack">
-        <Seg value={mode} onChange={setMode} options={[['session', 'على جلسة'], ['customer', 'عميل مسجّل'], ['guest', 'زبون عابر']]} />
+      <div class="card target-bar">
+        <Seg value={mode} onChange={setMode} options={[['session', 'على جلسة'], ['customer', 'عميل'], ['guest', 'زبون عابر']]} />
         {mode === 'session' && (sessions.length ? <select value={sid} onChange={e => setSid(e.target.value)} aria-label="الجلسة">
           <option value="">— اختر الجلسة —</option>{sessions.map(s => <option key={s.id} value={s.id}>{sName(s)}{s.seat ? ` · مقعد ${s.seat}` : ''}</option>)}
         </select> : <div class="muted small">لا توجد جلسات حالية</div>)}
@@ -262,13 +264,14 @@ export function Cafe() {
         {mode === 'guest' && <input placeholder="اسم الزبون (اختياري)" value={guest} onInput={e => setGuest(e.target.value)} />}
       </div>
       {mode === 'session'
-        ? (sess ? <POS target={{ invoiceId: sess.invoice_id }} onDone={() => toast(`أُضيف على جلسة ${sName(sess)}`, 'ok')} /> : <Empty icon="cup">اختر الجلسة أولًا</Empty>)
-        : (mode === 'customer' && !cid) ? <Empty icon="users">اختر العميل أولًا</Empty>
-          : <POSCore label="الحساب" onSubmitCart={async (cart) => {
-            const inv = await newInvoice({ customer_id: mode === 'customer' ? cid : null, guest_name: mode === 'customer' ? null : (guest.trim() || 'زبون عابر') });
-            await addProducts(inv.id, cart);
-            openCo({ invoiceId: inv.id });
-          }} />}
+        ? <POSCore label={sess ? `إضافة على جلسة ${sName(sess)}` : 'اختر الجلسة أولًا'} disabled={!sess}
+            onSubmitCart={async (cart) => { await addProducts(sess.invoice_id, cart); toast(`أُضيف على جلسة ${sName(sess)}`, 'ok'); }} />
+        : <POSCore label={mode === 'customer' && !cid ? 'اختر العميل أولًا' : 'الحساب'} disabled={mode === 'customer' && !cid}
+            onSubmitCart={async (cart) => {
+              const inv = await newInvoice({ customer_id: mode === 'customer' ? cid : null, guest_name: mode === 'customer' ? null : (guest.trim() || 'زبون عابر') });
+              await addProducts(inv.id, cart);
+              openCo({ invoiceId: inv.id });
+            }} />}
       {billingUi}
     </div>
   );

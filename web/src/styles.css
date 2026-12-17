@@ -233,3 +233,69 @@ label.check { display: flex; gap: 10px; align-items: center; min-height: 40px; c
   .receipt { position: absolute; inset: 0 auto auto 0; width: 80mm; border: 0; }
 }
 .perm-grid { display: grid; gap: 4px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+
+/* ===================== تحسينات التصميم (الإصدار 1.1) ===================== */
+input[type=radio] { width: 20px; height: 20px; min-height: 20px; accent-color: var(--pri); flex: none; }
+label.check > span.grow, label.check > .grow { flex: 1; }
+
+/* بطاقات اختيار (بدل أزرار الراديو) */
+.opts { display: grid; gap: 8px; }
+.opt { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); cursor: pointer; text-align: start; width: 100%; font: inherit; color: inherit; min-height: 60px; }
+.opt input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+.opt .ring { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); flex: none; transition: border-width .12s, border-color .12s; }
+.opt.on { border-color: var(--pri2); background: var(--soft); }
+.opt.on .ring { border: 7px solid var(--pri2); }
+.opt .txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.opt .t { font-weight: 600; line-height: 1.35; }
+.opt .s { font-size: 13px; color: var(--muted); line-height: 1.4; }
+.opt .p { font-weight: 700; white-space: nowrap; color: var(--pri2); }
+.opt:focus-within { outline: 3px solid var(--sun); outline-offset: 1px; }
+
+/* طرق الدفع */
+.paytiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 92px), 1fr)); gap: 8px; }
+.paytile { display: grid; justify-items: center; gap: 4px; padding: 12px 6px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); cursor: pointer; font: inherit; color: inherit; font-weight: 600; font-size: 14px; min-height: 72px; }
+.paytile svg { width: 22px; height: 22px; color: var(--muted); }
+.paytile small { font-weight: 500; color: var(--ok); font-size: 12px; }
+.paytile.on { border-color: var(--pri2); background: var(--soft); color: var(--pri2); }
+.paytile.on svg { color: var(--pri2); }
+.payline { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.payline .head { display: flex; align-items: center; gap: 8px; }
+.payline .head b { flex: 1; }
+.payline .amt { font-size: 22px; font-weight: 700; text-align: center; direction: ltr; min-height: 52px; }
+.quick { display: flex; gap: 6px; flex-wrap: wrap; }
+.quick button { border: 1px solid var(--line); background: var(--card2); border-radius: 999px; padding: 6px 12px; min-height: 36px; font: inherit; font-size: 14px; cursor: pointer; }
+.toggle-chip { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 12px; min-height: 38px; font: inherit; font-size: 14px; cursor: pointer; }
+.toggle-chip.on { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+.toggle-chip svg { width: 16px; height: 16px; }
+details.more > summary { cursor: pointer; color: var(--pri2); font-weight: 600; font-size: 14px; list-style: none; padding: 6px 0; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more[open] > summary { margin-bottom: 8px; }
+
+/* ملخص الجلسة في شاشة الحساب */
+.sumhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sumhead .big { font-size: 30px; font-weight: 700; line-height: 1.1; }
+.modal-foot .btn.pri { flex: 2; }
+.modal-foot .btn { white-space: normal; line-height: 1.25; text-align: center; }
+
+/* هاتف: عناوين وبطاقات أكثر إحكامًا */
+@media (max-width: 640px) {
+  h1 { font-size: 24px; }
+  .main { padding: 14px 12px 96px; }
+  .modes { display: none; }
+  .brand { font-size: 18px; }
+  .kpis.k3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .kpis.k3 .kpi { padding: 10px; }
+  .kpis.k3 .kpi .v { font-size: 20px; }
+  .kpis.k3 .kpi .k, .kpis.k3 .kpi .d { font-size: 12px; }
+  .kpis.k2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .kpis.k2 .kpi .v { font-size: 22px; }
+  .alert { padding: 8px 10px; font-size: 13px; }
+  .btn.big { min-height: 58px; font-size: 15px; }
+  .hero-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .hero-actions .btn.big { min-height: 68px; font-size: 13px; padding: 8px 4px; border-radius: 14px; white-space: normal; line-height: 1.2; }
+  .card { padding: 14px; }
+  .modal { padding: 16px 12px calc(16px + env(safe-area-inset-bottom)); }
+}
+.actions2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.actions2 .btn { width: 100%; }
+.target-bar { display: grid; gap: 10px; }

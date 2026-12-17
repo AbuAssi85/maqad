@@ -13,11 +13,25 @@ export const ALL_PERMS = ['sessions.manage', 'customers.manage', 'cafeteria.sell
   'billing.void', 'billing.edit_closed', 'expenses.manage', 'shifts.manage', 'reports.view',
   'settings.manage', 'staff.manage'];
 
+// مهلة لكل طلب: على الشبكات الضعيفة قد يعلق الطلب دقائق بدون رد
+const timedFetch = (input, init = {}) => {
+  const url = typeof input === 'string' ? input : input?.url || '';
+  const ms = url.includes('/functions/v1/') ? 30000 : url.includes('/auth/v1/') ? 20000 : 25000;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  if (init.signal) {
+    if (init.signal.aborted) ctrl.abort();
+    else init.signal.addEventListener('abort', () => ctrl.abort(), { once: true });
+  }
+  return fetch(input, { ...init, signal: ctrl.signal }).finally(() => clearTimeout(timer));
+};
+
 let sbClient = null;
 export const sb = () => {
   if (!sbClient) {
     sbClient = createClient(SUPABASE_URL, SUPABASE_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, storageKey: 'maqad-auth' },
+      global: { fetch: timedFetch },
     });
   }
   return sbClient;
@@ -138,12 +152,17 @@ export async function saveAll(items) {
 // ---------- المزامنة ----------
 let timer = null;
 let running = false;
+let runningSince = 0;
+let failures = 0;
 export const scheduleSync = (ms = 700) => { clearTimeout(timer); timer = setTimeout(() => syncNow(), ms); };
 
 export async function syncNow({ full = false } = {}) {
-  if (S.meta.demo || running || !S.meta.space_id) return;
+  if (S.meta.demo || !S.meta.space_id) return;
+  // حارس: مزامنة عالقة أكثر من دقيقة تُعتبر منتهية
+  if (running && Date.now() - runningSince < 60000) { if (full) scheduleSync(3000); return; }
   if (!navigator.onLine) { S.sync = { state: 'offline', error: null }; notify(); return; }
-  running = true;
+  running = true; runningSince = Date.now();
+  let ok = false;
   S.sync = { ...S.sync, state: 'syncing' }; notify();
   try {
     const { data: { session } } = await sb().auth.getSession();
@@ -187,11 +206,17 @@ export async function syncNow({ full = false } = {}) {
     const staff = get('staff', S.meta.staff_id);
     if (staff && staff.active === false) { S.sync = { state: 'auth', error: 'تم إيقاف حسابك' }; return; }
     S.sync = { state: S.outbox.some(o => o.error) ? 'errors' : 'ok', error: null };
+    ok = true; failures = 0;
   } catch (e) {
-    const msg = e?.message || String(e);
-    S.sync = { state: /jwt|auth|token|42501/i.test(msg + (e?.code || '')) ? 'auth' : 'error', error: msg };
+    const raw = e?.message || String(e);
+    const net = /abort|fetch|network|load failed|timeout/i.test(raw + (e?.name || ''));
+    const msg = net ? 'الاتصال ضعيف أو منقطع — ستُعاد المحاولة تلقائيًا' : raw;
+    S.sync = { state: !net && /jwt|auth|token|42501/i.test(raw + (e?.code || '')) ? 'auth' : (net ? 'offline' : 'error'), error: msg };
   } finally {
     running = false; notify();
+    // إعادة محاولة سريعة بعد الفشل (5 ث ثم تتضاعف حتى دقيقة)، أو إرسال ما أُضيف أثناء المزامنة
+    if (!ok && S.sync.state !== 'auth') { failures++; scheduleSync(Math.min(60000, 5000 * 2 ** (failures - 1))); }
+    else if (ok && S.outbox.some(o => !o.applied && !o.error)) scheduleSync(300);
   }
 }
 

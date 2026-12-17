@@ -88,4 +88,4 @@ export const custCode = () => `C-${Math.floor(10000 + Math.random() * 90000)}`;
 export const by = (k, dir = 1) => (a, b) => ((a[k] ?? '') > (b[k] ?? '') ? dir : (a[k] ?? '') < (b[k] ?? '') ? -dir : 0);
 export const sum = (arr, f) => arr.reduce((s, x) => s + (Number(f ? f(x) : x) || 0), 0);
 export const norm = (s) => toLatin(s).toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
-export const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join(' ');
+export const initials = (name = '') => (name.trim()[0] || '?');

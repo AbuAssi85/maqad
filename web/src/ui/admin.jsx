@@ -16,7 +16,7 @@ function useReport(from, to, branchId) {
     if (S.meta.demo || !navigator.onLine) return;
     serverReport(branchId, from, to).then(r => alive && setServer(r)).catch(e => alive && setErr(e.message));
     return () => { alive = false; };
-  }, [key, S.meta.last_sync]);
+  }, [key, Math.floor(Date.parse(S.meta.last_sync || 0) / 60000)]);
   const local = localReport(from, to, branchId);
   // التقرير المحلي أحدث للعمليات غير المُرسلة؛ تقرير الخادم أشمل للتاريخ القديم
   const r = server && S.outbox.length === 0 ? server : local;
@@ -55,7 +55,7 @@ export function Dashboard({ go }) {
         <div><h1>لوحة المالك</h1><div class="small muted">{source === 'server' ? 'أرقام الخادم لكل الأجهزة' : 'أرقام هذا الجهاز (بدون اتصال أو بانتظار المزامنة)'}</div></div>
         {bs.length > 1 && <select style="width:auto" value={branch} onChange={e => setBranch(e.target.value)}><option value="">كل الفروع</option>{bs.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}
       </div>
-      <div class="kpis">
+      <div class="kpis k2">
         <div class="kpi hero"><div class="k">إيراد اليوم</div><div class="v"><Money v={r.revenue} /></div>
           <div class="d">أمس كاملًا: {money(yest.revenue)}</div></div>
         <div class="kpi"><div class="k">المُحصّل اليوم</div><div class="v"><Money v={r.collected} /></div></div>
@@ -120,7 +120,7 @@ export function Reports() {
       <div class="tabs">{[['today', 'اليوم'], ['yesterday', 'أمس'], ['week', 'آخر 7 أيام'], ['month', 'هذا الشهر'], ['lastmonth', 'الشهر الماضي'], ['30', 'آخر 30 يوم']].map(([k, l]) =>
         <button key={k} class={preset === k ? 'on' : ''} onClick={() => setPreset(k)}>{l}</button>)}</div>
       <div class="small muted">{source === 'server' ? 'من الخادم (كل الأجهزة والسجل الكامل)' : S.meta.demo ? 'وضع التجربة — بيانات هذا الجهاز' : 'من بيانات هذا الجهاز (آخر 45 يومًا)'}{err ? ` · ${err}` : ''}</div>
-      <div class="kpis">
+      <div class="kpis k2">
         <div class="kpi hero"><div class="k">الإيراد</div><div class="v"><Money v={r.revenue} /></div><div class="d">{r.invoices} فاتورة</div></div>
         <div class="kpi"><div class="k">المحصّل</div><div class="v"><Money v={r.collected} /></div></div>
         <div class="kpi"><div class="k">المصروفات</div><div class="v"><Money v={r.expenses} /></div></div>

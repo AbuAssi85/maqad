@@ -2,6 +2,7 @@
 import { h } from 'preact';
 import { useState, useMemo } from 'preact/hooks';
 import { Modal, Field, Money, NumIn, Icon, toast, Seg, useNow } from './kit';
+import { initials } from '../lib/util';
 import { get, can, settings, S } from '../lib/store';
 import { money, r2, num, fmtDateTime, waLink, fmtDur } from '../lib/util';
 import { invoiceTotals, autoDiscounts, findCode, discountValue, customerWallet, customerDebt, METHOD_LABEL } from '../lib/logic';
@@ -9,41 +10,56 @@ import { checkout, previewSessionLine, payDebt, topup, withdraw } from '../lib/a
 
 const providers = (m) => (m === 'bank' ? settings().bank_providers : settings().wallet_providers) || [];
 
-function PayInputs({ pays, setPays, wallet, total }) {
-  const set = (m, k, v) => setPays({ ...pays, [m]: { ...(pays[m] || {}), [k]: v } });
-  const fill = (m) => {
-    const others = Object.entries(pays).filter(([k]) => k !== m).reduce((s, [, p]) => s + num(p.amount), 0);
-    let v = Math.max(0, r2(total - others));
+const METHODS = [['cash', 'كاش', 'cash'], ['bank', 'تطبيق بنكي', 'card'], ['ewallet', 'محفظة إلكترونية', 'card'], ['wallet', 'رصيد العميل', 'wallet']];
+
+// مبالغ نقدية سريعة: المطلوب بالضبط ثم أقرب فئات الشيكل
+const quickCash = (due) => {
+  if (!(due > 0)) return [];
+  const out = [due];
+  for (const step of [5, 10, 20, 50, 100, 200]) { const v = Math.ceil(due / step) * step; if (v > due && !out.includes(v)) out.push(v); }
+  return out.slice(0, 5);
+};
+
+function PayPanel({ pays, setPays, wallet, due, nonCash }) {
+  const methods = METHODS.filter(([m]) => m !== 'wallet' || wallet > 0);
+  const others = (m) => Object.entries(pays).filter(([k]) => k !== m).reduce((t, [k, p]) => t + (k === 'cash' && p.auto ? 0 : num(p.amount)), 0);
+  const pick = (m) => {
+    if (pays[m]) return;
+    let v = Math.max(0, r2(due - others(m)));
     if (m === 'wallet') v = Math.min(v, wallet);
-    set(m, 'amount', String(v));
+    const next = { ...pays, [m]: { amount: String(v) } };
+    if (m !== 'cash' && next.cash?.auto) delete next.cash; // اختيار طريقة أخرى يلغي الكاش التلقائي
+    setPays(next);
   };
-  const methods = ['cash', 'bank', 'ewallet', ...(wallet > 0 ? ['wallet'] : [])];
+  const set = (m, k, v) => setPays({ ...pays, [m]: { ...(pays[m] || {}), [k]: v, ...(k === 'amount' ? { auto: false } : {}) } });
+  const drop = (m) => { const n = { ...pays }; delete n[m]; setPays(n); };
+  const cashShown = (p) => (p.auto ? String(Math.max(0, r2(due - nonCash))) : p.amount);
   return (
-    <div class="pays">
-      {methods.map(m => (
-        <div key={m} class="card flat tight stack" style="gap:8px">
-          <div class="payrow">
-            <div class="row nowrap"><Icon n={m === 'cash' ? 'cash' : m === 'wallet' ? 'wallet' : 'card'} style="width:20px" />
-              <b>{METHOD_LABEL[m]}</b>{m === 'wallet' && <span class="chip ok small">متاح <Money v={wallet} /></span>}
-              <button class="btn sm ghost" onClick={() => fill(m)}>الكل</button></div>
-            <NumIn value={pays[m]?.amount || ''} placeholder="0" onInput={v => set(m, 'amount', v)} aria-label={`مبلغ ${METHOD_LABEL[m]}`} />
-          </div>
-          {(m === 'bank' || m === 'ewallet') && num(pays[m]?.amount) > 0 && (
-            <div class="grid2">
-              <select value={pays[m]?.provider || ''} onChange={e => set(m, 'provider', e.target.value)} aria-label="الجهة">
-                <option value="">— الجهة —</option>{providers(m).map(p => <option key={p}>{p}</option>)}
-              </select>
-              <input placeholder="رقم الحركة / المرجع" value={pays[m]?.reference || ''} onInput={e => set(m, 'reference', e.target.value)} />
-            </div>
-          )}
-        </div>
-      ))}
+    <div class="stack" style="gap:10px">
+      <div class="paytiles">{methods.map(([m, l, i]) => (
+        <button type="button" key={m} class={`paytile ${pays[m] ? 'on' : ''}`} onClick={() => pick(m)} aria-pressed={!!pays[m]}>
+          <Icon n={i} /><span>{l}</span>{m === 'wallet' && <small>متاح <Money v={wallet} /></small>}
+        </button>))}</div>
+      {METHODS.filter(([m]) => pays[m]).map(([m, l]) => (
+        <div class="payline" key={m}>
+          <div class="head"><b>{l}</b>
+            <button class="btn icon sm ghost" onClick={() => drop(m)} aria-label={`إزالة ${l}`}><Icon n="x" /></button></div>
+          <NumIn class="amt" value={m === 'cash' ? cashShown(pays[m]) : pays[m].amount} placeholder="0" onInput={v => set(m, 'amount', v)} aria-label={`مبلغ ${l}`} />
+          {m === 'cash' && <div class="quick">{quickCash(Math.max(0, r2(due - nonCash))).map(v =>
+            <button type="button" key={v} onClick={() => set('cash', 'amount', String(v))}>{money(v)}</button>)}</div>}
+          {(m === 'bank' || m === 'ewallet') && <div class="grid2">
+            <select value={pays[m].provider || ''} onChange={e => set(m, 'provider', e.target.value)} aria-label="الجهة">
+              <option value="">— الجهة —</option>{providers(m).map(p => <option key={p}>{p}</option>)}
+            </select>
+            <input placeholder="رقم الحركة (اختياري)" value={pays[m].reference || ''} onInput={e => set(m, 'reference', e.target.value)} />
+          </div>}
+        </div>))}
     </div>
   );
 }
 
 export function Checkout({ invoiceId, sessionId, onClose, onDone }) {
-  const now = useNow(1000);
+  useNow(1000);
   const inv = get('invoices', invoiceId);
   const session = sessionId && get('sessions', sessionId);
   const cust = inv?.customer_id && get('customers', inv.customer_id);
@@ -51,31 +67,32 @@ export function Checkout({ invoiceId, sessionId, onClose, onDone }) {
   const preview = session ? previewSessionLine(session, frozen) : null;
   const base = invoiceTotals(invoiceId);
   const lines = preview ? [...base.lines, preview.line] : base.lines;
-  const autos = useMemo(() => autoDiscounts(cust, session?.started_at).filter(d => !lines.some(l => l.ref_id === d.id)), [invoiceId]);
-  const [picked, setPicked] = useState(() => new Set(autos.map(d => d.id)));
+  const autosAll = useMemo(() => autoDiscounts(cust, session?.started_at).filter(d => !lines.some(l => l.ref_id === d.id)), [invoiceId]);
+  const autos = autosAll.filter(d => discountValue(d, lines) > 0);
+  const [picked, setPicked] = useState(() => new Set(autosAll.map(d => d.id)));
   const [code, setCode] = useState('');
   const codeD = findCode(code);
   const [manual, setManual] = useState({ type: 'fixed', value: '' });
-  const [pays, setPays] = useState({});
+  const [pays, setPays] = useState({ cash: { amount: '', auto: true } });
   const [changeToWallet, setCTW] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const discounts = [
     ...autos.filter(d => picked.has(d.id)).map(d => ({ ref_id: d.id, description: `خصم: ${d.name}`, amount: discountValue(d, lines) })),
     ...(codeD && !autos.some(a => a.id === codeD.id) ? [{ ref_id: codeD.id, description: `كود ${codeD.code}`, amount: discountValue(codeD, lines) }] : []),
-  ];
-  const gross = r2(lines.reduce((s, l) => s + Number(l.amount), 0));
+  ].filter(d => d.amount > 0);
+  const gross = r2(lines.reduce((t, l) => t + Number(l.amount), 0));
   if (num(manual.value) > 0) {
     const a = manual.type === 'percent' ? r2(Math.max(0, gross) * num(manual.value) / 100) : num(manual.value);
     discounts.push({ ref_id: null, description: 'خصم يدوي', amount: r2(a) });
   }
-  const discTotal = r2(discounts.reduce((s, d) => s + d.amount, 0));
+  const discTotal = r2(discounts.reduce((t, d) => t + d.amount, 0));
   const total = r2(Math.max(0, gross - discTotal));
   const alreadyPaid = base.paid;
-  const due = r2(total - alreadyPaid);
+  const due = r2(Math.max(0, total - alreadyPaid));
   const wallet = cust ? customerWallet(cust.id) : 0;
-  const nonCash = r2(['bank', 'ewallet', 'wallet'].reduce((s, m) => s + num(pays[m]?.amount), 0));
-  const cash = num(pays.cash?.amount);
+  const nonCash = r2(['bank', 'ewallet', 'wallet'].reduce((t, m) => t + num(pays[m]?.amount), 0));
+  const cash = pays.cash ? (pays.cash.auto ? Math.max(0, r2(due - nonCash)) : num(pays.cash.amount)) : 0;
   const cashApplied = r2(Math.max(0, Math.min(cash, due - nonCash)));
   const change = r2(cash - cashApplied);
   const paidNow = r2(nonCash + cashApplied);
@@ -88,71 +105,71 @@ export function Checkout({ invoiceId, sessionId, onClose, onDone }) {
   const finish = async () => {
     if (overNonCash) return toast('المبالغ غير النقدية أكبر من المطلوب', 'bad');
     if (walletOver) return toast('رصيد العميل لا يكفي', 'bad');
-    if (debtNeedsCustomer) return toast('لا يمكن تسجيل دين على زبون عابر، اختر عميلًا أو أكمل الدفع', 'bad');
+    if (debtNeedsCustomer) return toast('لا يمكن تسجيل دين على زبون عابر، أكمل الدفع أو اختر عميلًا', 'bad');
     setBusy(true);
     try {
       const payments = [
         ...['bank', 'ewallet', 'wallet'].map(m => ({ method: m, amount: num(pays[m]?.amount), provider: pays[m]?.provider, reference: pays[m]?.reference })),
         { method: 'cash', amount: cashApplied },
       ];
-      const q = preview?.q && { ...preview.q, billed: preview.q.billed };
-      await checkout({ invoice: inv, session, quote: q, discounts, payments, change, changeToWallet });
+      await checkout({ invoice: inv, session, quote: preview?.q, discounts, payments, change, changeToWallet });
       onDone?.({ invoiceId, change: changeToWallet ? 0 : change });
     } catch (e) { toast(e.message, 'bad'); } finally { setBusy(false); }
   };
-
   if (!inv) return null;
+  const label = remaining > 0.001 ? `حفظ · دين ${money(remaining)}` : change > 0 && !changeToWallet ? `تأكيد · باقي ${money(change)}` : 'تأكيد الدفع';
   return (
     <Modal title={session ? 'إنهاء الجلسة والحساب' : 'الحساب'} onClose={onClose} wide
       footer={<>
         <button class="btn" onClick={onClose}>رجوع</button>
-        <button class="btn pri" disabled={busy || overNonCash || walletOver || debtNeedsCustomer} onClick={finish}>
-          <Icon n="check" />{remaining > 0.001 ? `حفظ (المتبقي ${money(remaining)} دين)` : 'تأكيد الدفع'}
-        </button></>}>
+        <button class="btn pri" disabled={busy || overNonCash || walletOver || debtNeedsCustomer} onClick={finish}><Icon n="check" />{label}</button></>}>
       <div class="grid2">
         <div class="stack">
-          <div class="card flat">
-            <div class="row between" style="margin-bottom:8px">
-              <b>{cust ? cust.name : (inv.guest_name || 'زبون عابر')}</b>
-              <span class="small muted num">#{inv.number}</span>
+          <div class="card flat stack" style="gap:10px">
+            <div class="row between nowrap">
+              <div class="row nowrap"><div class="avatar">{initials(cust ? cust.name : (inv.guest_name || 'ز'))}</div>
+                <div><b>{cust ? cust.name : (inv.guest_name || 'زبون عابر')}</b><div class="small muted num">#{inv.number}</div></div></div>
+              {session && <div style="text-align:end"><div class="sumhead"><span class="big num">{fmtDur(preview.q.minutes)}</span></div>
+                <div class="small muted">محسوبة {Math.round(preview.q.billed)} د</div></div>}
             </div>
-            {session && <div class="alert info" style="margin-bottom:8px"><Icon n="clock" />
-              مدة الجلسة <b class="num">{fmtDur(preview.q.minutes)}</b> · محسوبة {preview.q.billed} دقيقة · {preview.q.label}</div>}
+            {session && preview.q.label && <span class="chip pri" style="justify-self:start">{preview.q.label}</span>}
             <div class="lines">
               {lines.map(l => <div class="line" key={l.id}><span>{l.description}{l.qty > 1 && <span class="muted num"> ×{l.qty}</span>}</span><Money v={l.amount} /></div>)}
               {discounts.map((d, i) => <div class="line" key={'d' + i} style="color:var(--ok)"><span>{d.description}</span><Money v={-d.amount} /></div>)}
             </div>
             <div class="total"><span>الإجمالي</span><Money v={total} /></div>
             {alreadyPaid > 0 && <div class="row between small muted"><span>مدفوع مسبقًا</span><Money v={alreadyPaid} /></div>}
-            {prevDebt > 0 && <div class="alert bad small" style="margin-top:8px"><Icon n="alert" />على العميل دين سابق <Money v={prevDebt} /> — يمكن تحصيله من ملف العميل</div>}
+            {prevDebt > 0 && <div class="alert bad small"><Icon n="alert" />على العميل دين سابق <b><Money v={prevDebt} /></b> — يُحصَّل من ملفه</div>}
           </div>
-          {(autos.length > 0 || true) && (
-            <div class="card flat stack">
-              <b>الخصومات</b>
-              {autos.map(d => <label class="check" key={d.id}><input type="checkbox" checked={picked.has(d.id)}
-                onChange={e => { const s = new Set(picked); e.target.checked ? s.add(d.id) : s.delete(d.id); setPicked(s); }} />
-                {d.name} <span class="chip ok">{d.type === 'percent' ? `${d.value}%` : money(d.value)}</span></label>)}
-              <Field label="كود خصم"><input value={code} placeholder="مثل EXAM10" onInput={e => setCode(e.target.value)} /></Field>
+          {autos.length > 0 && <div class="row">{autos.map(d => {
+            const on = picked.has(d.id);
+            return <button type="button" key={d.id} class={`toggle-chip ${on ? 'on' : ''}`} aria-pressed={on}
+              onClick={() => { const n = new Set(picked); on ? n.delete(d.id) : n.add(d.id); setPicked(n); }}>
+              {on && <Icon n="check" />}{d.name} · {d.type === 'percent' ? `${Number(d.value)}%` : money(d.value)}</button>;
+          })}</div>}
+          <details class="more" open={!!code || num(manual.value) > 0}>
+            <summary>+ كود خصم{can('discounts.apply') ? ' أو خصم يدوي' : ''}</summary>
+            <div class="stack" style="gap:8px">
+              <input value={code} placeholder="كود الخصم، مثل EXAM10" onInput={e => setCode(e.target.value)} aria-label="كود الخصم" />
               {code && !codeD && <small class="muted">الكود غير صالح</small>}
               {can('discounts.apply') && <div class="row nowrap">
-                <NumIn value={manual.value} placeholder="خصم يدوي" onInput={v => setManual({ ...manual, value: v })} />
-                <div style="width:150px"><Seg value={manual.type} onChange={t => setManual({ ...manual, type: t })} options={[['fixed', '₪'], ['percent', '%']]} /></div>
+                <NumIn value={manual.value} placeholder="خصم يدوي" onInput={v => setManual({ ...manual, value: v })} aria-label="خصم يدوي" />
+                <div style="width:120px;flex:none"><Seg value={manual.type} onChange={t => setManual({ ...manual, type: t })} options={[['fixed', '₪'], ['percent', '%']]} /></div>
               </div>}
             </div>
-          )}
+          </details>
         </div>
         <div class="stack">
-          <div class="kpi hero"><div class="k">المطلوب الآن</div><div class="v"><Money v={due} /></div></div>
-          <PayInputs pays={pays} setPays={setPays} wallet={wallet} total={due} />
+          <div class="kpi hero row between nowrap"><span class="k" style="font-size:15px">المطلوب الآن</span><span class="v" style="margin:0"><Money v={due} /></span></div>
+          {due > 0 && <PayPanel pays={pays} setPays={setPays} wallet={wallet} due={due} nonCash={nonCash} />}
           {overNonCash && <div class="alert bad"><Icon n="alert" />المبالغ غير النقدية أكبر من المطلوب</div>}
-          {change > 0 && <div class="card flat stack">
-            <div class="row between"><b>الباقي للعميل</b><Money v={change} cls="" /></div>
+          {change > 0 && <div class="card flat stack" style="gap:8px">
+            <div class="row between"><b>الباقي للعميل</b><b><Money v={change} /></b></div>
             {cust ? <Seg value={changeToWallet ? 'w' : 'r'} onChange={v => setCTW(v === 'w')} options={[['r', 'إرجاع نقدًا'], ['w', 'إضافة لرصيده']]} />
               : <small class="muted">أرجع الباقي نقدًا للزبون</small>}
           </div>}
           {remaining > 0.001 && <div class={`alert ${cust ? '' : 'bad'}`}><Icon n="alert" />
-            {cust ? <>سيُسجَّل <b><Money v={remaining} /></b> دينًا على {cust.name}</> : 'المبلغ غير مكتمل — الدين يتطلب عميلًا مسجّلًا'}</div>}
-          {paidNow > 0 && remaining <= 0.001 && <div class="alert info"><Icon n="check" />المبلغ مكتمل</div>}
+            {cust ? <span>سيُسجَّل <b><Money v={remaining} /></b> دينًا على {cust.name}</span> : 'المبلغ غير مكتمل — الدين يتطلب عميلًا مسجّلًا'}</div>}
         </div>
       </div>
     </Modal>

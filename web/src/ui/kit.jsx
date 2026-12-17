@@ -116,6 +116,15 @@ export function NumIn({ value, onInput, step = 'any', ...rest }) {
 
 export const Empty = ({ icon = 'box', children }) => <div class="empty"><Icon n={icon} /><div>{children}</div></div>;
 
+export const Opt = ({ on, onPick, title, sub, price, name = 'opt' }) => (
+  <label class={`opt ${on ? 'on' : ''}`}>
+    <input type="radio" name={name} checked={!!on} onChange={onPick} />
+    <span class="ring" aria-hidden="true" />
+    <span class="txt"><span class="t">{title}</span>{sub && <span class="s">{sub}</span>}</span>
+    {price != null && <span class="p">{price}</span>}
+  </label>
+);
+
 export function Seg({ value, options, onChange }) {
   return <div class="seg">{options.map(([v, l]) => <button type="button" key={v} class={value === v ? 'on' : ''} onClick={() => onChange(v)}>{l}</button>)}</div>;
 }

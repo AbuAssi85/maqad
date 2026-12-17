@@ -19,12 +19,12 @@ const ROUTES = {
   memberships: { l: 'الاشتراكات', i: 'card', ok: () => modOn('memberships') },
   shift: { l: 'الوردية', i: 'cash', ok: () => modOn('shifts') && can('shifts.manage') },
   expenses: { l: 'المصروفات', i: 'receipt', ok: () => modOn('expenses') && can('expenses.manage') },
-  dashboard: { l: 'لوحة المالك', i: 'chart', ok: () => modOn('reports') && can('reports.view') },
+  dashboard: { l: 'الإدارة', i: 'chart', ok: () => modOn('reports') && can('reports.view') },
   reports: { l: 'التقارير', i: 'chart', ok: () => modOn('reports') && can('reports.view') },
   config: { l: 'الإعدادات', i: 'gear', ok: () => canAny('settings.manage', 'staff.manage', 'inventory.manage') },
   sync: { l: 'المزامنة والحساب', i: 'sync', ok: () => true },
 };
-const MOBILE = ['home', 'customers', 'cafe', 'rooms'];
+const MOBILE_BASE = ['home', 'customers', 'cafe', 'rooms', 'lockers', 'memberships'];
 const DEMO_ONLY = !!import.meta.env.VITE_DEMO_ONLY;
 
 function Logo() { return <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#e59a2f" /><path d="M9 21v-6.5a7 7 0 0 1 14 0V21M7 21h18M11 25v-4M21 25v-4" stroke="#1d4a37" stroke-width="2.4" stroke-linecap="round" /></svg>; }
@@ -34,8 +34,9 @@ function SyncChip({ onClick }) {
   const pending = S.outbox.filter(o => !o.applied).length;
   if (S.meta.demo) return <button class="sync" onClick={onClick}><span class="dot warn" />تجربة</button>;
   const online = navigator.onLine;
-  const cls = !online ? 'off' : st === 'error' || st === 'auth' || st === 'errors' ? 'bad' : pending ? 'warn' : '';
-  const label = !online ? 'بدون اتصال' : st === 'syncing' ? 'مزامنة…' : st === 'auth' ? 'سجّل الدخول' : pending ? `${pending} بانتظار` : 'متزامن';
+  const weak = st === 'offline';
+  const cls = !online ? 'off' : st === 'error' || st === 'auth' || st === 'errors' ? 'bad' : (pending || weak) ? 'warn' : '';
+  const label = !online ? 'بدون اتصال' : st === 'syncing' ? 'مزامنة…' : st === 'auth' ? 'سجّل الدخول' : weak ? (pending ? `${pending} بانتظار` : 'اتصال ضعيف') : pending ? `${pending} بانتظار` : 'متزامن';
   return <button class="sync" onClick={onClick} aria-label="حالة المزامنة"><span class={`dot ${cls}`} />{label}</button>;
 }
 
@@ -53,7 +54,9 @@ export function App() {
   const b = currentBranch();
   const adminMode = r === 'dashboard' || r === 'reports' || r === 'config' || r === 'expenses';
   const navItems = Object.keys(ROUTES).filter(k => ROUTES[k].ok());
-  const mobile = MOBILE.filter(k => ROUTES[k].ok()).slice(0, 4);
+  // الجوال: 4 أزرار + المزيد؛ لصاحب صلاحية التقارير تظهر «الإدارة» بدل الزر الرابع
+  const base = MOBILE_BASE.filter(k => ROUTES[k].ok());
+  const mobile = ROUTES.dashboard.ok() ? [...base.slice(0, 3), 'dashboard'] : base.slice(0, 4);
   const exitDemo = async () => { await logout(true); go('home'); };
   return (
     <div class="app">

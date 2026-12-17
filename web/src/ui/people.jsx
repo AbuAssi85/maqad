@@ -1,7 +1,7 @@
 // العملاء والاشتراكات
 import { h } from 'preact';
 import { useState } from 'preact/hooks';
-import { useStore, Icon, Modal, Field, Money, Empty, CustomerPicker, toast, Seg } from './kit';
+import { useStore, Icon, Modal, Field, Money, Empty, CustomerPicker, toast, Seg, Opt } from './kit';
 import { useBilling, StartSession } from './front';
 import { MoneyAction, receiptText } from './billing';
 import { live, get, can, save, modOn, all } from '../lib/store';
@@ -93,14 +93,14 @@ export function CustomerProfile({ id, onClose }) {
       <div class="stack">
         <div class="row between">
           <div class="row"><span class="num muted">{c.phone || 'بدون رقم'}</span><span class="chip">{c.code}</span>{open && <span class="chip pri">داخل الآن</span>}</div>
-          {can('customers.manage') && <button class="btn sm" onClick={() => setEdit(true)}><Icon n="edit" />تعديل</button>}
+          {can('customers.manage') && <button class="btn sm ghost" onClick={() => setEdit(true)}><Icon n="edit" />تعديل</button>}
         </div>
-        <div class="kpis">
-          <div class={`kpi ${debt > 0 ? '' : ''}`}><div class="k">الدين</div><div class="v" style={debt > 0 ? 'color:var(--red)' : ''}><Money v={debt} /></div></div>
+        <div class="kpis k3">
+          <div class="kpi"><div class="k">الدين</div><div class="v" style={debt > 0 ? 'color:var(--red)' : ''}><Money v={debt} /></div></div>
           <div class="kpi"><div class="k">الرصيد</div><div class="v" style={wallet > 0 ? 'color:var(--ok)' : ''}><Money v={wallet} /></div></div>
-          <div class="kpi"><div class="k">الزيارات</div><div class="v num">{visits.length}</div><div class="d muted">{visits[0] ? `آخرها ${fmtDate(visits[0].ended_at)}` : ''}</div></div>
+          <div class="kpi"><div class="k">الزيارات</div><div class="v num">{visits.length}</div><div class="d muted">{visits[0] ? fmtDate(visits[0].ended_at) : ''}</div></div>
         </div>
-        <div class="row">
+        <div class="actions2">
           {!open && modOn('sessions') && can('sessions.manage') && <button class="btn pri" onClick={() => setStart(true)}><Icon n="play" />بدء جلسة</button>}
           {debt > 0 && can('payments.collect') && <button class="btn sun" onClick={() => setAct('debt')}><Icon n="cash" />سداد الدين</button>}
           {can('payments.collect') && <button class="btn" onClick={() => setAct('topup')}><Icon n="wallet" />شحن رصيد</button>}
@@ -141,7 +141,7 @@ export function SellMembership({ customerId, onClose, onInvoice }) {
   const [pid, setPid] = useState(plans[0]?.id);
   const [start, setStart] = useState(ymd());
   const plan = get('membership_plans', pid);
-  const desc = (p) => p.kind === 'hours' ? `${p.hours_quota} ساعة خلال ${p.duration_days} يوم` : p.kind === 'visits' ? `${p.visits_quota} زيارة خلال ${p.duration_days} يوم` : `${p.duration_days} يوم${p.window_start ? ` (${p.window_start}–${p.window_end})` : ''}`;
+  const desc = (p) => p.kind === 'hours' ? `${p.hours_quota} ساعة خلال ${p.duration_days} يوم` : p.kind === 'visits' ? `${p.visits_quota} زيارة خلال ${p.duration_days} يوم` : `${p.duration_days} يوم${p.window_start ? ` · من ${p.window_start.slice(0, 5)} إلى ${p.window_end?.slice(0, 5)}` : ''}`;
   const go = async () => {
     if (!cid) return toast('اختر العميل', 'bad');
     if (!plan) return toast('اختر الباقة', 'bad');
@@ -153,9 +153,7 @@ export function SellMembership({ customerId, onClose, onInvoice }) {
       <div class="stack">
         {!customerId && <CustomerPicker value={cid} onChange={setCid} autoFocus />}
         {plans.length === 0 ? <Empty icon="card">لا توجد باقات. أضفها من الإعدادات.</Empty> :
-          <div class="stack" style="gap:6px">{plans.map(p => <label class="check card flat tight" key={p.id}>
-            <input type="radio" name="plan" checked={pid === p.id} onChange={() => setPid(p.id)} />
-            <span class="grow"><b>{p.name}</b><div class="small muted">{desc(p)}</div></span><b><Money v={p.price} /></b></label>)}</div>}
+          <div class="opts">{plans.map(p => <Opt key={p.id} name="plan" on={pid === p.id} onPick={() => setPid(p.id)} title={p.name} sub={desc(p)} price={money(p.price)} />)}</div>}
         <Field label="تاريخ البدء"><input type="date" value={start} onInput={e => setStart(e.target.value)} /></Field>
       </div>
     </Modal>
