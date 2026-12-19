@@ -1,5 +1,5 @@
 // يحاكي خادم Supabase (المصادقة + RPC) لاختبار المزامنة وانقطاع الإنترنت في الواجهة
-import { chromium } from '/home/claude/maqad/web/node_modules/playwright-core/index.mjs';
+import { chromium } from '../web/node_modules/playwright-core/index.mjs';
 const BASE = 'https://xswtlrtukfaegptmmpov.supabase.co';
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (sub) => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600, email: 'owner@gaza1.maqad.app' })}.sig`;
@@ -13,7 +13,7 @@ put('rate_plans', { id: plan, space_id: space, name: 'بالساعة', hourly_ra
 put('products', { id: prod, space_id: space, name: 'قهوة', category: 'مشروبات', price: 5, cost: 2, track_stock: true, low_stock: 2, deleted: false });
 put('stock', { id: 'stk-1', space_id: space, branch_id: branch, product_id: prod, qty: 10 });
 
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
 await ctx.route(BASE + '/**', async (route) => {
   const req = route.request(); const url = new URL(req.url());
@@ -67,11 +67,10 @@ await page.locator('.sess').first().getByRole('button', { name: 'طلب' }).clic
 await page.locator('.modal .prod').first().click(); await page.locator('.modal .prod').first().click();
 await page.locator('.modal .cart .btn.pri').click(); await page.waitForTimeout(300);
 await page.locator('.sess').first().getByRole('button', { name: 'إنهاء وحساب' }).click(); await page.waitForTimeout(300);
-await page.locator('.modal .payrow input').nth(0).fill('20');
 await page.locator('.modal-foot .btn.pri').click(); await page.waitForTimeout(300);
 await page.locator('.modal-foot .btn.pri').click(); await page.waitForTimeout(200);
 console.log('OFFLINE sync chip:', await page.locator('.sync').innerText(), '| pushCalls so far', pushCalls);
-await page.screenshot({ path: '/home/claude/maqad/shots/31-offline.png' });
+await page.screenshot({ path: new URL('../shots/31-offline.png', import.meta.url).pathname });
 // ---- عودة الإنترنت ----
 await ctx.setOffline(false); await page.evaluate(() => window.dispatchEvent(new Event('online'))); await page.waitForTimeout(2500);
 console.log('ONLINE sync chip:', await page.locator('.sync').innerText(), '| push', pushCalls, 'pull', pullCalls);

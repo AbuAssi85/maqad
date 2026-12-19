@@ -1,6 +1,6 @@
-import { chromium } from '/home/claude/maqad/web/node_modules/playwright-core/index.mjs';
-const out = '/home/claude/maqad/shots/';
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+import { chromium } from '../web/node_modules/playwright-core/index.mjs';
+const out = new URL('../shots/', import.meta.url).pathname;
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'ar', timezoneId: 'Asia/Gaza' });
 const page = await ctx.newPage();
 const errors = [];
@@ -38,9 +38,10 @@ await shot('05-checkout', true);
 const due = await page.locator('.modal .kpi.hero .v').innerText();
 console.log('DUE', due);
 // دفع جزء بالتطبيق البنكي والباقي كاش بزيادة
-const inputs = page.locator('.modal .payrow input');
-await inputs.nth(1).fill('3');
-await inputs.nth(0).fill('50');
+await page.locator('.modal .paytile', { hasText: 'تطبيق بنكي' }).click();
+await page.getByLabel('مبلغ تطبيق بنكي').fill('3');
+await page.locator('.modal .paytile', { hasText: 'كاش' }).click();
+await page.getByLabel('مبلغ كاش').fill('50');
 await page.waitForTimeout(200);
 await shot('06-checkout-paid', true);
 await page.locator('.modal-foot .btn.pri').click();
@@ -63,7 +64,7 @@ await page.goto('http://localhost:4173/#lockers'); await page.waitForTimeout(400
 await shot('12-lockers', true);
 await page.goto('http://localhost:4173/#rooms'); await page.waitForTimeout(400);
 await shot('13-rooms', true);
-await page.goto('http://localhost:4173/#settings'); await page.waitForTimeout(400);
+await page.goto('http://localhost:4173/#config'); await page.waitForTimeout(400);
 await shot('14-settings', true);
 await page.locator('.tabs button', { hasText: 'الموظفون' }).click(); await page.waitForTimeout(300);
 await shot('15-staff', true);

@@ -1,5 +1,5 @@
-import { chromium } from '/home/claude/maqad/web/node_modules/playwright-core/index.mjs';
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+import { chromium } from '../web/node_modules/playwright-core/index.mjs';
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
 page.on('pageerror', e => console.log('PAGEERROR', e.message));
 page.on('console', m => console.log('console', m.type(), m.text()));

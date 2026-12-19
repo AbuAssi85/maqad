@@ -1,6 +1,6 @@
-import { chromium } from '/home/claude/maqad/web/node_modules/playwright-core/index.mjs';
-const out = '/home/claude/maqad/shots/';
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+import { chromium } from '../web/node_modules/playwright-core/index.mjs';
+const out = new URL('../shots/', import.meta.url).pathname;
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ar', timezoneId: 'Asia/Gaza' });
 const page = await ctx.newPage();
 const errors = [];
@@ -21,12 +21,13 @@ await card.getByRole('button', { name: 'إنهاء وحساب' }).click(); await
 const due = await page.locator('.modal .kpi.hero .v').innerText(); console.log('DUE', due);
 await page.locator('.modal').evaluate(el => el.scrollTo(0, 0));
 await shot('22-checkout-top');
-const inputs = page.locator('.modal .payrow input');
-await inputs.nth(1).fill('5');            // تطبيق بنكي
-await page.locator('.modal select').first().selectOption('بنك فلسطين');
-await inputs.nth(0).fill('20');           // كاش
+await page.locator('.modal .paytile', { hasText: 'تطبيق بنكي' }).click();
+await page.getByLabel('مبلغ تطبيق بنكي').fill('5');            // تطبيق بنكي
+await page.getByLabel('الجهة').first().selectOption('بنك فلسطين');
+await page.locator('.modal .paytile', { hasText: 'كاش' }).click();
+await page.getByLabel('مبلغ كاش').fill('20');           // كاش
 await page.waitForTimeout(200);
-await page.getByRole('button', { name: 'إضافة لرصيده' }).click();
+await page.getByRole('button', { name: 'إضافة لرصيده', exact: true }).click();
 await page.locator('.modal').evaluate(el => el.scrollTo(0, el.scrollHeight));
 await shot('23-checkout-pay');
 await page.locator('.modal-foot .btn.pri').click(); await page.waitForTimeout(400);
@@ -34,7 +35,7 @@ await shot('24-receipt');
 await page.locator('.modal-foot .btn.pri').click(); await page.waitForTimeout(200);
 // جلسة أحمد النجار: دفع جزئي → دين
 await page.locator('.sess', { hasText: 'أحمد النجار' }).getByRole('button', { name: 'إنهاء وحساب' }).click(); await page.waitForTimeout(300);
-await page.locator('.modal .payrow input').nth(0).fill('1');
+await page.getByLabel('مبلغ كاش').fill('1');
 await page.locator('.modal').evaluate(el => el.scrollTo(0, el.scrollHeight));
 await shot('25-checkout-debt');
 await page.locator('.modal-foot .btn.pri').click(); await page.waitForTimeout(300);
@@ -51,7 +52,7 @@ console.log('PROFILE', (await page.locator('.modal .kpi').allInnerTexts()).join(
 await shot('27-profile');
 await page.keyboard.press('Escape');
 // تعطيل وحدة اللوكرز
-await page.goto('http://localhost:4173/#settings'); await page.waitForTimeout(300);
+await page.goto('http://localhost:4173/#config'); await page.waitForTimeout(300);
 await page.locator('label', { hasText: 'اللوكرز' }).locator('input').uncheck(); await page.waitForTimeout(300);
 await page.goto('http://localhost:4173/#more'); await page.waitForTimeout(300);
 console.log('MORE items', (await page.locator('.grid3 .btn').allInnerTexts()).join(' / '));

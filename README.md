@@ -148,6 +148,10 @@ tests/                 اختبارات الواجهة والمزامنة (Playw
 نسخة المعاينة بدون خادم: `VITE_DEMO_ONLY=1 npm run build` (تُبنى في `web/dist-demo`).
 ```
 
+تشغيل اختبارات الواجهة: بعد `cd web && npm install && npm run build`، شغّل خادمًا للمجلد `docs` على المنفذ 4173
+(مثل `python3 -m http.server 4173 -d docs`) ثم `node tests/ui.mjs` (أو sync / ui2 / shift / shots360).
+تحتاج Chrome؛ حدّد مساره بالمتغير `CHROME_PATH` إن لم يكن في `/usr/bin/google-chrome`، وتُحفظ الصور في `shots/`.
+
 ## حدود النسخة الحالية
 
 - تذكيرات واتساب تُرسل يدويًا بضغطة زر (رابط wa.me)، وليست تلقائية.
