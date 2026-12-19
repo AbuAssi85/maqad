@@ -308,3 +308,4 @@ details.more[open] > summary { margin-bottom: 8px; }
 .sub-banner .btn { flex: none; align-self: center; }
 .danger-text { color: var(--red) !important; }
 .tabs button.chip { min-height: 0; }
+.li > svg { width: 18px; height: 18px; flex: none; color: var(--muted); }

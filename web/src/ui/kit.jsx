@@ -57,7 +57,8 @@ const P = {
   undo: <path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" />,
 };
 export function Icon({ n, ...rest }) {
-  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" {...rest}>{P[n] || P.box}</svg>;
+  // حجم افتراضي 20px حتى لا تتمدد الأيقونة إن لم يحدد لها CSS حجمًا
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" {...rest}>{P[n] || P.box}</svg>;
 }
 
 // ---------- إشعارات ----------
