@@ -41,13 +41,16 @@ export function Rooms() {
           {bs.length === 0 ? <div class="muted small">لا حجوزات</div> : <div class="list">{bs.map(x => {
             const c = get('customers', x.customer_id);
             const st = { booked: ['محجوز', 'info'], in_use: ['قيد الاستخدام', 'ok'], done: ['انتهى', ''], cancelled: ['ملغي', 'bad'] }[x.status];
-            return <div class="li" key={x.id} style="cursor:default">
-              <div class="grow"><div class="t num">{fmtTime(x.starts_at)} – {fmtTime(x.ends_at)}</div>
-                <div class="s">{c?.name || x.title || '—'}{x.title && c ? ` · ${x.title}` : ''} · <Money v={x.amount} /></div></div>
-              <span class={`chip ${st[1]}`}>{st[0]}</span>
+            return <div class="li booking" key={x.id} style="cursor:default">
+              <div class="row between" style="gap:8px;align-items:flex-start">
+                <div class="grow" style="min-width:0"><div class="t"><bdi>{fmtTime(x.starts_at)}</bdi> – <bdi>{fmtTime(x.ends_at)}</bdi></div>
+                  <div class="s">{c?.name || x.title || '—'}{x.title && c ? ` · ${x.title}` : ''} · <Money v={x.amount} /></div></div>
+                <span class={`chip ${st[1]}`}>{st[0]}</span></div>
+              {(x.status === 'booked' || x.status === 'in_use') && <div class="row" style="gap:8px;justify-content:flex-end">
               {x.status === 'booked' && <button class="btn sm" onClick={() => save('room_bookings', { ...x, status: 'in_use' })}>بدء</button>}
               {(x.status === 'booked' || x.status === 'in_use') && <button class="btn sm pri" onClick={() => finish(x)}>إنهاء وحساب</button>}
               {x.status === 'booked' && <button class="btn sm ghost" aria-label="إلغاء الحجز" onClick={async () => { if (await confirmBox('إلغاء هذا الحجز؟', { danger: true, ok: 'إلغاء الحجز' })) save('room_bookings', { ...x, status: 'cancelled' }); }}><Icon n="x" /></button>}
+              </div>}
             </div>;
           })}</div>}
         </div>;

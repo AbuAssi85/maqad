@@ -74,8 +74,8 @@ export function App() {
         <SyncChip onClick={() => go('sync')} />
       </header>
       <nav class="nav" aria-label="التنقل">
-        {navItems.map(k => <button key={k} class={`${r === k ? 'on' : ''} ${mobile.includes(k) ? '' : 'side-only'}`} onClick={() => go(k)}><Icon n={ROUTES[k].i} /><span>{ROUTES[k].l}</span></button>)}
-        <button class={`more-btn ${!mobile.includes(r) ? 'on' : ''}`} onClick={() => go('more')}><Icon n="menu" /><span>المزيد</span></button>
+        {navItems.map(k => <button key={k} class={`${r === k && route !== 'more' ? 'on' : ''} ${mobile.includes(k) ? '' : 'side-only'}`} onClick={() => go(k)}><Icon n={ROUTES[k].i} /><span>{ROUTES[k].l}</span></button>)}
+        <button class={`more-btn ${route === 'more' || !mobile.includes(r) ? 'on' : ''}`} onClick={() => go('more')}><Icon n="menu" /><span>المزيد</span></button>
       </nav>
       <main class="main">
         {!S.meta.demo && r !== 'platform' && <SubBanner />}

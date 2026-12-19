@@ -44,6 +44,9 @@ export function Dashboard({ go }) {
   const bs = myBranches();
   const active = openSessions(branch || null).filter(s => s.status === 'active').length;
   const seats = sum(branch ? bs.filter(b => b.id === branch) : bs, b => b.seats);
+  // زيارات اليوم = كل الجلسات التي بدأت اليوم (مثل شاشة الاستقبال)، وليس المغلقة فقط
+  const myIds = new Set(bs.map(b => b.id));
+  const visits = live('sessions').filter(s => s.status !== 'void' && new Date(s.started_at) >= startOfDay() && (branch ? s.branch_id === branch : myIds.has(s.branch_id))).length;
   const days = Array.from({ length: 7 }, (_, i) => ymd(addDays(startOfDay(), i - 6)));
   const dmap = Object.fromEntries((week.daily || []).map(d => [String(d.day).slice(0, 10), Number(d.revenue)]));
   const dmax = Math.max(1, ...days.map(d => dmap[d] || 0));
@@ -60,7 +63,7 @@ export function Dashboard({ go }) {
           <div class="d">أمس كاملًا: {money(yest.revenue)}</div></div>
         <div class="kpi"><div class="k">المُحصّل اليوم</div><div class="v"><Money v={r.collected} /></div></div>
         <div class="kpi"><div class="k">الإشغال الآن</div><div class="v num">{seats ? Math.round(active / seats * 100) : 0}%</div><div class="d muted"><span class="num">{active}</span> من <span class="num">{seats}</span> مقعد</div></div>
-        <div class="kpi"><div class="k">زيارات اليوم</div><div class="v num">{r.sessions}</div><div class="d muted">{r.new_customers} عميل جديد</div></div>
+        <div class="kpi"><div class="k">زيارات اليوم</div><div class="v num">{visits}</div><div class="d muted">{r.new_customers} عميل جديد</div></div>
         <div class="kpi"><div class="k">ديون مستحقة</div><div class="v" style="color:var(--red)"><Money v={r.debt_total} /></div><div class="d muted"><span class="num">{r.debtors}</span> عميل</div></div>
       </div>
       <div class="grid2">

@@ -49,7 +49,7 @@ export function Home({ go }) {
     <div class="stack" style="gap:16px">
       <div class="row between">
         <div><h1>{greet()} يا {firstName(staff?.full_name)}</h1>
-          <div class="muted">{weekday(now)} {fmtDate(now)} · <span class="num">{fmtTime(now)}</span></div></div>
+          <div class="muted">{weekday(now)} {fmtDate(now)} · <bdi>{fmtTime(now)}</bdi></div></div>
       </div>
       {(needShift || errs > 0 || low.length > 0 || lockSoon.length > 0) && <div class="stack" style="gap:8px">
         {needShift && <div class="alert"><Icon n="cash" /><span class="grow">لا توجد وردية مفتوحة — افتح الوردية لتسجيل الكاش في الصندوق</span><button class="btn sm sun" onClick={() => go('shift')}>فتح الوردية</button></div>}
