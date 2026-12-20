@@ -1,7 +1,7 @@
 // هيكل التطبيق: الدخول، الشريط العلوي، التنقل، الصفحات
 import { h } from 'preact';
 import { useState, useEffect } from 'preact/hooks';
-import { useStore, Icon, Toasts, Dialogs, Modal, Field, toast } from './kit';
+import { useStore, Icon, Toasts, Dialogs, Modal, Field, toast, confirmBox } from './kit';
 import { Home, Cafe } from './front';
 import { Customers, Memberships } from './people';
 import { Rooms, Lockers, Shift, Expenses } from './places';
@@ -61,6 +61,17 @@ export function App() {
   const base = MOBILE_BASE.filter(k => ROUTES[k].ok());
   const mobile = ROUTES.dashboard.ok() ? [...base.slice(0, 3), 'dashboard'] : base.slice(0, 4);
   const exitDemo = async () => { await logout(true); go('home'); };
+  const doLogout = async () => {
+    if (S.meta.demo) {
+      if (await confirmBox('الخروج من وضع التجربة؟ ستُحذف البيانات التجريبية من هذا الجهاز.', { ok: 'خروج' })) await exitDemo();
+      return;
+    }
+    const who = me()?.full_name || '';
+    if (!(await confirmBox(`تسجيل الخروج${who ? ` (${who})` : ''} من هذا الجهاز؟`, { ok: 'تسجيل الخروج' }))) return;
+    try { await logout(); } catch (e) {
+      if (await confirmBox(`${e.message}\nالخروج الآن سيحذف هذه العمليات نهائيًا.`, { danger: true, ok: 'خروج وحذف' })) await logout(true);
+    }
+  };
   return (
     <div class="app">
       <header class="top">
@@ -72,6 +83,8 @@ export function App() {
           <button class={!adminMode ? 'on' : ''} onClick={() => go('home')}>الاستقبال</button>
           <button class={adminMode ? 'on' : ''} onClick={() => go('dashboard')}>الإدارة</button></div>}
         <SyncChip onClick={() => go('sync')} />
+        <button class="top-btn" onClick={doLogout} title={S.meta.demo ? 'الخروج من التجربة' : 'تسجيل الخروج'} aria-label={S.meta.demo ? 'الخروج من التجربة' : 'تسجيل الخروج'}>
+          <Icon n="logout" /><span class="lbl">{S.meta.demo ? 'خروج' : 'تسجيل الخروج'}</span></button>
       </header>
       <nav class="nav" aria-label="التنقل">
         {navItems.map(k => <button key={k} class={`${r === k && route !== 'more' ? 'on' : ''} ${mobile.includes(k) ? '' : 'side-only'}`} onClick={() => go(k)}><Icon n={ROUTES[k].i} /><span>{ROUTES[k].l}</span></button>)}
