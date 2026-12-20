@@ -87,7 +87,8 @@ export function Dashboard({ go }) {
           <div class="li" style="cursor:default" key={p.name}><span class="grow">{p.name}</span><span class="muted num">×{Number(p.qty)}</span><Money v={p.amount} /></div>)}</div> : <div class="muted small">لا مبيعات</div>}</div>
         {low.length > 0 && <div class="card stack"><h3>مخزون منخفض</h3><div class="list">{low.map(x => <div class="li" style="cursor:default" key={x.p.id}><span class="grow">{x.p.name}</span><span class="chip bad num">{x.q}</span></div>)}</div></div>}
       </div>
-      <button class="btn" onClick={() => go('reports')}><Icon n="chart" />التقارير التفصيلية</button>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" onClick={() => go('reports')}><Icon n="chart" />التقارير التفصيلية</button>
+        <button class="btn" onClick={() => go('invoices')}><Icon n="receipt" />الفواتير</button></div>
     </div>
   );
 }

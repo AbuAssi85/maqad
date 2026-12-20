@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks';
 import { useStore, Icon, Modal, Field, Money, Empty, CustomerPicker, toast, Seg, Opt } from './kit';
 import { useBilling, StartSession } from './front';
 import { MoneyAction, receiptText } from './billing';
+import { InvoiceDetail } from './invoices';
 import { live, get, can, save, modOn, all } from '../lib/store';
 import { norm, initials, fmtDate, fmtDateY, money, waLink, custCode, toLatin, ymd, fmtDur } from '../lib/util';
 import {
@@ -77,6 +78,7 @@ export function CustomerProfile({ id, onClose }) {
   useStore();
   const c = get('customers', id);
   const [tab, setTab] = useState('overview');
+  const [invOpen, setInvOpen] = useState(null);
   const [act, setAct] = useState(null);
   const [edit, setEdit] = useState(false);
   const [sell, setSell] = useState(false);
@@ -117,7 +119,7 @@ export function CustomerProfile({ id, onClose }) {
           </div>))}</div> : <Empty icon="card">لا توجد اشتراكات</Empty>)}
         {tab === 'invoices' && (invs.length ? <div class="scroll"><table class="table">
           <thead><tr><th>التاريخ</th><th>البنود</th><th>الإجمالي</th><th>المتبقي</th></tr></thead>
-          <tbody>{invs.slice(0, 60).map(i => { const t = invoiceTotals(i.id); return <tr key={i.id} onClick={() => i.status === 'open' && openCo({ invoiceId: i.id })}>
+          <tbody>{invs.slice(0, 60).map(i => { const t = invoiceTotals(i.id); return <tr key={i.id} style="cursor:pointer" onClick={() => setInvOpen(i.id)}>
             <td>{fmtDate(i.closed_at || i.opened_at)}{i.status === 'open' && <span class="chip warn small">مفتوحة</span>}</td>
             <td class="small">{t.lines.map(l => l.description).join('، ').slice(0, 60)}</td>
             <td><Money v={t.total} /></td><td>{t.balance > 0 ? <span style="color:var(--red)"><Money v={t.balance} /></span> : '—'}</td></tr>; })}</tbody>
@@ -127,6 +129,7 @@ export function CustomerProfile({ id, onClose }) {
           : <Empty icon="clock">لا توجد زيارات بعد</Empty>)}
       </div>
       {act && <MoneyAction customer={c} mode={act} onClose={() => setAct(null)} />}
+      {invOpen && <InvoiceDetail id={invOpen} openCo={openCo} onClose={() => setInvOpen(null)} />}
       {edit && <CustomerForm customer={c} onClose={() => setEdit(false)} onSaved={() => setEdit(false)} />}
       {start && <StartSession customerId={id} onClose={() => setStart(false)} />}
       {sell && <SellMembership customerId={id} onClose={() => setSell(false)} onInvoice={(inv) => { setSell(false); openCo({ invoiceId: inv }); }} />}

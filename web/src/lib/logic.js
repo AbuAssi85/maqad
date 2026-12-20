@@ -1,6 +1,6 @@
 // منطق الأعمال: التسعير، الفواتير، الأرصدة، الاشتراكات، المخزون، التقارير المحلية
 import { S, all, live, get, where, settings } from './store';
-import { r2, roundTo, sum, inWindow, parseYmd, startOfDay, addDays, daysBetween, ymd } from './util';
+import { r2, roundTo, sum, inWindow, parseYmd, startOfDay, addDays, daysBetween, ymd, money } from './util';
 
 // ---------- الجلسات ----------
 export function elapsedMs(s, now = Date.now()) {
@@ -97,14 +97,29 @@ export const invLines = (invId) => where('invoice_lines', l => l.invoice_id === 
   .sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
 export const invPayments = (invId) => where('payments', p => p.invoice_id === invId && !p.voided);
 
-export function invoiceTotals(invId) {
-  const lines = invLines(invId);
+export function totalsOf(lines, pays) {
   const subtotal = r2(sum(lines.filter(l => l.kind !== 'discount'), l => l.amount));
   const discount = r2(-sum(lines.filter(l => l.kind === 'discount'), l => l.amount));
   const total = r2(subtotal - discount);
-  const paid = r2(sum(invPayments(invId).filter(p => p.kind === 'payment' || p.kind === 'refund'),
+  const paid = r2(sum(pays.filter(p => p.kind === 'payment' || p.kind === 'refund'),
     p => (p.kind === 'refund' ? -p.amount : p.amount)));
   return { lines, subtotal, discount, total, paid, balance: r2(total - paid) };
+}
+export const invoiceTotals = (invId) => totalsOf(invLines(invId), invPayments(invId));
+
+// فهرس سريع لحساب إجماليات فواتير كثيرة دفعة واحدة (بدل المرور على كل البنود لكل فاتورة)
+export function invoiceIndex() {
+  const L = new Map(), P = new Map();
+  for (const l of all('invoice_lines')) if (!l.deleted) (L.get(l.invoice_id) || L.set(l.invoice_id, []).get(l.invoice_id)).push(l);
+  for (const p of all('payments')) if (!p.voided && p.invoice_id) (P.get(p.invoice_id) || P.set(p.invoice_id, []).get(p.invoice_id)).push(p);
+  for (const a of L.values()) a.sort((x, y) => (x.created_at || '').localeCompare(y.created_at || ''));
+  return { totals: (id) => totalsOf(L.get(id) || [], P.get(id) || []), pays: (id) => P.get(id) || [] };
+}
+export function invoiceState(inv, t) {
+  if (inv.status === 'void') return ['void', 'ملغاة', ''];
+  if (inv.status === 'open') return ['open', 'مفتوحة', 'warn'];
+  if (t.balance > 0.001) return ['debt', `دين ${money(t.balance)}`, 'bad'];
+  return ['paid', 'مدفوعة', 'ok'];
 }
 
 export function customerDebt(cid) {

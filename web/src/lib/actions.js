@@ -1,7 +1,7 @@
 // العمليات اليومية: كل عملية تُحفظ محليًا فورًا وتُرسل للخادم عند توفر الاتصال
 import { save, get, S, currentBranch } from './store';
 import { uuid, shortNo, r2, ymd, addDays, parseYmd, fmtDur } from './util';
-import { customerOpenInvoice, openShift, debtInvoices, sessionQuote, invoiceTotals } from './logic';
+import { customerOpenInvoice, openShift, debtInvoices, sessionQuote, invoiceTotals, invPayments } from './logic';
 
 export const branchId = () => currentBranch()?.id;
 export const shiftId = () => {
@@ -114,6 +114,35 @@ export async function payDebt(customer_id, amount, method, provider, reference) 
   if (left > 0 && method !== 'wallet') await topup(customer_id, left, method, provider, reference, 'زيادة عن الدين');
   return left;
 }
+// تحصيل المتبقي على فاتورة محددة (يعمل للعميل المسجّل والزبون العابر)
+export async function collectInvoice(inv, amount, method, provider, reference) {
+  const t = invoiceTotals(inv.id);
+  const a = r2(Math.min(amount, t.balance));
+  if (!(a > 0)) throw new Error('لا يوجد مبلغ متبقٍ على هذه الفاتورة');
+  await save('payments', {
+    id: uuid(), branch_id: inv.branch_id, invoice_id: inv.id, customer_id: inv.customer_id || null, kind: 'payment', method,
+    provider: provider || null, reference: reference || null, amount: a, shift_id: shiftId(), note: `تحصيل متبقي فاتورة #${inv.number}`, voided: false,
+  });
+  return a;
+}
+
+// إلغاء فاتورة: يُرجَع ما دُفع منها (الرصيد يعود للمحفظة، والباقي استرداد بنفس الطريقة في الوردية الحالية)
+export async function voidInvoice(inv, reason) {
+  const refunded = [];
+  for (const p of invPayments(inv.id).filter(x => x.kind === 'payment')) {
+    if (p.method === 'wallet') await save('payments', { ...p, voided: true });
+    else {
+      await save('payments', {
+        id: uuid(), branch_id: inv.branch_id, invoice_id: inv.id, customer_id: inv.customer_id || null, kind: 'refund', method: p.method,
+        provider: p.provider || null, amount: p.amount, shift_id: shiftId(), note: `استرداد عند إلغاء الفاتورة #${inv.number}`, voided: false,
+      });
+    }
+    refunded.push(p);
+  }
+  await save('invoices', { ...get('invoices', inv.id), status: 'void', note: [inv.note, reason && `سبب الإلغاء: ${reason}`].filter(Boolean).join(' · ') || null });
+  return refunded;
+}
+
 export const topup = (customer_id, amount, method, provider, reference, note) => save('payments', {
   id: uuid(), branch_id: branchId(), customer_id, kind: 'topup', method, provider: provider || null,
   reference: reference || null, amount: r2(amount), shift_id: shiftId(), note: note || 'شحن رصيد', voided: false,

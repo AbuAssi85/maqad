@@ -8,6 +8,7 @@ import { Rooms, Lockers, Shift, Expenses } from './places';
 import { Dashboard, Reports } from './admin';
 import { Settings, SyncPage } from './settings';
 import { Platform, leftText, dn } from './platform';
+import { Invoices } from './invoices';
 import { S, get, can, canAny, modOn, myBranches, currentBranch, setMeta, login, registerSpace, enterDemo, logout, relogin, me, regInfo } from '../lib/store';
 import { waLink } from '../lib/util';
 import { seedDemo } from '../lib/demo';
@@ -19,6 +20,7 @@ const ROUTES = {
   rooms: { l: 'القاعات', i: 'door', ok: () => modOn('rooms') && can('rooms.manage') },
   lockers: { l: 'اللوكرز', i: 'lock', ok: () => modOn('lockers') && can('lockers.manage') },
   memberships: { l: 'الاشتراكات', i: 'card', ok: () => modOn('memberships') },
+  invoices: { l: 'الفواتير', i: 'receipt', ok: () => canAny('payments.collect', 'reports.view', 'billing.void') },
   shift: { l: 'الوردية', i: 'cash', ok: () => modOn('shifts') && can('shifts.manage') },
   expenses: { l: 'المصروفات', i: 'receipt', ok: () => modOn('expenses') && can('expenses.manage') },
   dashboard: { l: 'الإدارة', i: 'chart', ok: () => modOn('reports') && can('reports.view') },
@@ -99,6 +101,7 @@ export function App() {
           {r === 'rooms' && <Rooms />}
           {r === 'lockers' && <Lockers />}
           {r === 'memberships' && <Memberships />}
+          {r === 'invoices' && <Invoices />}
           {r === 'shift' && <Shift />}
           {r === 'expenses' && <Expenses />}
           {r === 'dashboard' && <Dashboard go={go} />}

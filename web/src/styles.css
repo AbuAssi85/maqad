@@ -324,3 +324,11 @@ details.more[open] > summary { margin-bottom: 8px; }
   .nav button { min-height: 38px; padding: 7px 12px; font-size: 14px; }
   .nav button svg { width: 20px; height: 20px; }
 }
+
+/* ---------- الفواتير (الإصدار 1.4) ---------- */
+.inv-row { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line); font: inherit; color: inherit; text-align: start; padding: 12px 6px; }
+.inv-row:last-child { border-bottom: 0; }
+.inv-row:hover { background: var(--soft); }
+.inv-row .avatar svg { width: 19px; height: 19px; }
+.inv-end { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex: none; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

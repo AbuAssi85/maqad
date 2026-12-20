@@ -8,7 +8,7 @@ import { money, r2, num, fmtDateTime, waLink, fmtDur } from '../lib/util';
 import { invoiceTotals, autoDiscounts, findCode, discountValue, customerWallet, customerDebt, METHOD_LABEL } from '../lib/logic';
 import { checkout, previewSessionLine, payDebt, topup, withdraw } from '../lib/actions';
 
-const providers = (m) => (m === 'bank' ? settings().bank_providers : settings().wallet_providers) || [];
+export const providers = (m) => (m === 'bank' ? settings().bank_providers : settings().wallet_providers) || [];
 
 const METHODS = [['cash', 'كاش', 'cash'], ['bank', 'تطبيق بنكي', 'card'], ['ewallet', 'محفظة إلكترونية', 'card'], ['wallet', 'رصيد العميل', 'wallet']];
 
@@ -188,14 +188,14 @@ export function receiptText(invoiceId) {
   return out.join('\n');
 }
 
-export function Receipt({ invoiceId, change, onClose }) {
+export function Receipt({ invoiceId, change, onClose, title = 'تم الحفظ' }) {
   const inv = get('invoices', invoiceId); if (!inv) return null;
   const t = invoiceTotals(invoiceId);
   const sp = get('spaces', S.meta.space_id); const cust = inv.customer_id && get('customers', inv.customer_id);
   const pays = (S.tables.payments && [...S.tables.payments.values()].filter(p => p.invoice_id === invoiceId && !p.voided)) || [];
   const text = receiptText(invoiceId);
   return (
-    <Modal title="تم الحفظ" onClose={onClose} footer={<>
+    <Modal title={title} onClose={onClose} footer={<>
       {cust?.phone && <a class="btn soft" href={waLink(cust.phone, text)} target="_blank" rel="noopener"><Icon n="msg" />واتساب</a>}
       <button class="btn" onClick={async () => { try { await navigator.clipboard.writeText(text); toast('تم النسخ', 'ok'); } catch { toast('تعذّر النسخ', 'bad'); } }}>نسخ</button>
       <button class="btn" onClick={() => { try { window.print(); } catch { toast('الطباعة غير متاحة هنا', 'bad'); } }}><Icon n="print" />طباعة</button>
