@@ -201,6 +201,9 @@ export async function syncNow({ full = false } = {}) {
       try { await idb.outbox.bulkDelete(done.map(o => o.seq)); } catch { /* */ }
       S.outbox = S.outbox.filter(o => !o.applied);
     }
+    // حُذفت البيانات التجريبية (من هذا الجهاز أو غيره): نزيلها من نسخة الجهاز أيضًا
+    const smp = get('spaces', space)?.settings?.sample;
+    if (smp?.purged_at && smp.purged_at !== S.meta.sample_purged) { await purgeSampleLocal(); await setMeta('sample_purged', smp.purged_at); }
     if (data.status) await setMeta('space_status', data.status);
     await setMeta('cursor', data.cursor || 0);
     await setMeta('last_sync', new Date().toISOString());
@@ -353,4 +356,47 @@ export async function regInfo() {
   const { data, error } = await sb().rpc('mq_reg_info');
   if (error) throw new Error(error.message);
   return data || { mode: 'open' };
+}
+
+
+// ---------- البيانات التجريبية داخل المساحة ----------
+export const isSample = (id) => typeof id === 'string' && id.startsWith('5a3b1e00');
+export async function purgeSampleLocal() {
+  const C = new Set(all('customers').filter(c => isSample(c.id)).map(c => c.id));
+  const I = new Set(all('invoices').filter(i => isSample(i.id) || C.has(i.customer_id)).map(i => i.id));
+  const linked = (r) => isSample(r.id) || C.has(r.customer_id) || I.has(r.invoice_id);
+  const rules = {
+    invoice_lines: (r) => isSample(r.id) || I.has(r.invoice_id), payments: linked, sessions: linked,
+    room_bookings: linked, locker_rentals: linked, memberships: (r) => isSample(r.id) || C.has(r.customer_id),
+    invoices: (r) => I.has(r.id), expenses: (r) => isSample(r.id), stock_moves: (r) => isSample(r.id), customers: (r) => C.has(r.id),
+  };
+  let n = 0;
+  for (const [t, fn] of Object.entries(rules)) {
+    const ids = all(t).filter(fn).map(r => r.id);
+    if (!ids.length) continue;
+    ids.forEach(id => S.tables[t].delete(id)); n += ids.length;
+    try { await idb[t].bulkDelete(ids); } catch { /* */ }
+  }
+  const gone = (o) => { const r = o.row || {}; return isSample(r.id) || C.has(r.id) || I.has(r.id) || C.has(r.customer_id) || I.has(r.invoice_id); };
+  const drop = S.outbox.filter(gone);
+  if (drop.length) { try { await idb.outbox.bulkDelete(drop.map(o => o.seq)); } catch { /* */ } S.outbox = S.outbox.filter(o => !gone(o)); }
+  notify();
+  return n;
+}
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+async function settleSync() {
+  for (let i = 0; i < 120 && running && Date.now() - runningSince < 60000; i++) await sleep(250);
+  await syncNow();
+}
+export async function sampleData(action) {
+  if (!navigator.onLine) throw new Error('هذه العملية تحتاج اتصالًا بالإنترنت');
+  await settleSync(); // نرسل العمليات المعلّقة أولًا
+  const { data, error } = await sb().rpc('mq_sample_data', { p_space: S.meta.space_id, p_action: action, p_branch: currentBranch()?.id || null });
+  if (error) {
+    const raw = error.message || String(error);
+    throw new Error(/fetch|network|load failed|abort|timeout/i.test(raw) ? 'تعذّر الاتصال — حاول مرة أخرى' : raw);
+  }
+  if (action === 'delete') { await purgeSampleLocal(); await setMeta('sample_purged', data.purged_at); }
+  await settleSync();
+  return data;
 }

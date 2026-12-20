@@ -88,7 +88,7 @@ export function Dialogs() {
     <Modal title={d.title || 'تأكيد'} onClose={() => close(false)}
       footer={<>{d.cancel !== false && <button class="btn" onClick={() => close(false)}>إلغاء</button>}
         <button class={`btn ${d.danger ? 'danger' : 'pri'}`} onClick={() => close(true)}>{d.ok || 'تأكيد'}</button></>}>
-      <p style="margin:0">{d.msg}</p>
+      <p style="margin:0;white-space:pre-line">{d.msg}</p>
     </Modal>
   );
 }

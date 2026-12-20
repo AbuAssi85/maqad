@@ -3,6 +3,7 @@ import { h } from 'preact';
 import { useState } from 'preact/hooks';
 import { useStore, useNow, Icon, Modal, Field, Money, Empty, CustomerPicker, toast, confirmBox, Seg, Opt } from './kit';
 import { Checkout, Receipt, MoneyAction } from './billing';
+import { SampleHomeHint } from './sample';
 import { S, live, get, can, modOn, currentBranch, me, save } from '../lib/store';
 import { money, fmtClock, fmtTime, greet, norm, initials, sum, startOfDay, r2, weekday, fmtDate, daysBetween, parseYmd } from '../lib/util';
 import {
@@ -51,6 +52,7 @@ export function Home({ go }) {
         <div><h1>{greet()} يا {firstName(staff?.full_name)}</h1>
           <div class="muted">{weekday(now)} {fmtDate(now)} · <bdi>{fmtTime(now)}</bdi></div></div>
       </div>
+      <SampleHomeHint go={go} />
       {(needShift || errs > 0 || low.length > 0 || lockSoon.length > 0) && <div class="stack" style="gap:8px">
         {needShift && <div class="alert"><Icon n="cash" /><span class="grow">لا توجد وردية مفتوحة — افتح الوردية لتسجيل الكاش في الصندوق</span><button class="btn sm sun" onClick={() => go('shift')}>فتح الوردية</button></div>}
         {errs > 0 && <div class="alert bad"><Icon n="alert" /><span class="grow">{errs} عملية رفضها الخادم</span><button class="btn sm" onClick={() => go('sync')}>عرض</button></div>}

@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks';
 import { useStore, Icon, Modal, Field, Money, Empty, toast, confirmBox, NumIn, Seg } from './kit';
 import { S, live, get, can, save, currentBranch, myBranches, me, callAdmin, syncNow, discardOp, logout, ALL_PERMS } from '../lib/store';
 import { DEFAULT_TPL } from '../lib/alerts';
+import { SampleCard } from './sample';
 import { uuid, num, money, fmtDateTime, r2 } from '../lib/util';
 import { stockQty } from '../lib/logic';
 
@@ -103,6 +104,7 @@ function SpaceSettings() {
           <Field key={k} label={l}><textarea rows={3} value={v[k] || ''} placeholder={DEFAULT_TPL[k]} onInput={e => setV({ ...v, [k]: e.target.value })} /></Field>)}
         <button class="btn pri" onClick={saveIt}>حفظ الرسائل</button>
       </div>
+      <SampleCard />
       <div class="card stack">
         <h3>الوحدات المفعّلة</h3>
         <div class="small muted">فعّل فقط ما تحتاجه مساحتك؛ الوحدات المعطّلة تختفي من الواجهة ويرفض الخادم عملياتها الجديدة.</div>
