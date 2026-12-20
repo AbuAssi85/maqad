@@ -14,6 +14,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
         navigateFallback: 'index.html',
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        importScripts: ['sw-notify.js'],
       },
       manifest: {
         name: 'مقعد — إدارة مساحات العمل والدراسة',

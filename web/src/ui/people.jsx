@@ -5,6 +5,7 @@ import { useStore, Icon, Modal, Field, Money, Empty, CustomerPicker, toast, Seg,
 import { useBilling, StartSession } from './front';
 import { MoneyAction, receiptText } from './billing';
 import { InvoiceDetail } from './invoices';
+import { tpl, fill, spaceName } from '../lib/alerts';
 import { live, get, can, save, modOn, all } from '../lib/store';
 import { norm, initials, fmtDate, fmtDateY, money, waLink, custCode, toLatin, ymd, fmtDur } from '../lib/util';
 import {
@@ -89,7 +90,7 @@ export function CustomerProfile({ id, onClose }) {
   const visits = customerVisits(id).sort((a, b) => b.ended_at.localeCompare(a.ended_at));
   const mems = customerMemberships(id);
   const invs = all('invoices').filter(i => i.customer_id === id && i.status !== 'void').sort((a, b) => (b.opened_at || '').localeCompare(a.opened_at || ''));
-  const remind = `مرحبًا ${c.name}، نذكّرك بوجود مبلغ ${money(debt)} مستحق لدى ${get('spaces', c.space_id)?.name || 'المساحة'}. شكرًا لك.`;
+  const remind = fill(tpl('tpl_debt'), { 'الاسم': c.name, 'المبلغ': money(debt), 'المساحة': spaceName() });
   return (
     <Modal title={c.name} wide onClose={onClose}>
       <div class="stack">

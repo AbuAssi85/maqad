@@ -3,6 +3,7 @@ import { h } from 'preact';
 import { useState } from 'preact/hooks';
 import { useStore, Icon, Modal, Field, Money, Empty, toast, confirmBox, NumIn, Seg } from './kit';
 import { S, live, get, can, save, currentBranch, myBranches, me, callAdmin, syncNow, discardOp, logout, ALL_PERMS } from '../lib/store';
+import { DEFAULT_TPL } from '../lib/alerts';
 import { uuid, num, money, fmtDateTime, r2 } from '../lib/util';
 import { stockQty } from '../lib/logic';
 
@@ -94,6 +95,13 @@ function SpaceSettings() {
         <Field label="البنوك والتطبيقات البنكية" hint="افصل بينها بفاصلة"><input value={v.bank} onInput={e => setV({ ...v, bank: e.target.value })} /></Field>
         <Field label="المحافظ الإلكترونية" hint="افصل بينها بفاصلة"><input value={v.wallet} onInput={e => setV({ ...v, wallet: e.target.value })} /></Field>
         <button class="btn pri" onClick={saveIt}>حفظ</button>
+      </div>
+      <div class="card stack">
+        <h3>رسائل التذكير بالواتساب</h3>
+        <div class="small muted">الكلمات بين القوسين تُستبدل تلقائيًا: {'{الاسم} {المساحة} {الموعد} {الاشتراك} {اللوكر} {المبلغ}'}. اترك الحقل فارغًا لاستخدام النص الافتراضي.</div>
+        {[['tpl_membership', 'تذكير الاشتراك'], ['tpl_locker', 'تذكير اللوكر'], ['tpl_debt', 'تذكير الدين']].map(([k, l]) =>
+          <Field key={k} label={l}><textarea rows={3} value={v[k] || ''} placeholder={DEFAULT_TPL[k]} onInput={e => setV({ ...v, [k]: e.target.value })} /></Field>)}
+        <button class="btn pri" onClick={saveIt}>حفظ الرسائل</button>
       </div>
       <div class="card stack">
         <h3>الوحدات المفعّلة</h3>

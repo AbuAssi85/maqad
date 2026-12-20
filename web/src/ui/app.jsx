@@ -9,6 +9,7 @@ import { Dashboard, Reports } from './admin';
 import { Settings, SyncPage } from './settings';
 import { Platform, leftText, dn } from './platform';
 import { Invoices } from './invoices';
+import { Bell, AlertsPanel, Reminders } from './alerts';
 import { S, get, can, canAny, modOn, myBranches, currentBranch, setMeta, login, registerSpace, enterDemo, logout, relogin, me, regInfo } from '../lib/store';
 import { waLink } from '../lib/util';
 import { seedDemo } from '../lib/demo';
@@ -21,6 +22,7 @@ const ROUTES = {
   lockers: { l: 'اللوكرز', i: 'lock', ok: () => modOn('lockers') && can('lockers.manage') },
   memberships: { l: 'الاشتراكات', i: 'card', ok: () => modOn('memberships') },
   invoices: { l: 'الفواتير', i: 'receipt', ok: () => canAny('payments.collect', 'reports.view', 'billing.void') },
+  reminders: { l: 'تذكير العملاء', i: 'msg', ok: () => canAny('customers.manage', 'payments.collect', 'memberships.sell') },
   shift: { l: 'الوردية', i: 'cash', ok: () => modOn('shifts') && can('shifts.manage') },
   expenses: { l: 'المصروفات', i: 'receipt', ok: () => modOn('expenses') && can('expenses.manage') },
   dashboard: { l: 'الإدارة', i: 'chart', ok: () => modOn('reports') && can('reports.view') },
@@ -37,17 +39,18 @@ function Logo() { return <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"
 function SyncChip({ onClick }) {
   const st = S.sync.state;
   const pending = S.outbox.filter(o => !o.applied).length;
-  if (S.meta.demo) return <button class="sync" onClick={onClick}><span class="dot warn" />تجربة</button>;
+  if (S.meta.demo) return <button class="sync ok" onClick={onClick} title="وضع التجربة"><span class="dot warn" /><span class="lbl">تجربة</span></button>;
   const online = navigator.onLine;
   const weak = st === 'offline';
   const cls = !online ? 'off' : st === 'error' || st === 'auth' || st === 'errors' || st === 'blocked' ? 'bad' : (pending || weak) ? 'warn' : '';
   const label = !online ? 'بدون اتصال' : st === 'syncing' ? 'مزامنة…' : st === 'auth' ? 'سجّل الدخول' : st === 'blocked' ? 'الحفظ متوقف' : weak ? (pending ? `${pending} بانتظار` : 'اتصال ضعيف') : pending ? `${pending} بانتظار` : 'متزامن';
-  return <button class="sync" onClick={onClick} aria-label="حالة المزامنة"><span class={`dot ${cls}`} />{label}</button>;
+  return <button class={`sync ${cls ? '' : 'ok'}`} onClick={onClick} aria-label={`حالة المزامنة: ${label}`} title={label}><span class={`dot ${cls}`} /><span class="lbl">{label}</span></button>;
 }
 
 export function App() {
   useStore();
   const [route, setRoute] = useState(() => (location.hash || '').slice(1) || 'home');
+  const [alertsOpen, setAlertsOpen] = useState(false);
   useEffect(() => { const f = () => setRoute((location.hash || '').slice(1) || 'home'); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
   const go = (r) => { if (location.hash.slice(1) !== r) location.hash = r; setRoute(r); window.scrollTo(0, 0); };
   if (!S.ready) return <div class="auth"><div class="logo"><Logo /><h1>مقعد</h1></div></div>;
@@ -84,6 +87,7 @@ export function App() {
         {can('reports.view') && modOn('reports') && <div class="modes" role="tablist">
           <button class={!adminMode ? 'on' : ''} onClick={() => go('home')}>الاستقبال</button>
           <button class={adminMode ? 'on' : ''} onClick={() => go('dashboard')}>الإدارة</button></div>}
+        <Bell onOpen={() => setAlertsOpen(true)} />
         <SyncChip onClick={() => go('sync')} />
         <button class="top-btn" onClick={doLogout} title={S.meta.demo ? 'الخروج من التجربة' : 'تسجيل الخروج'} aria-label={S.meta.demo ? 'الخروج من التجربة' : 'تسجيل الخروج'}>
           <Icon n="logout" /><span class="lbl">{S.meta.demo ? 'خروج' : 'تسجيل الخروج'}</span></button>
@@ -102,6 +106,7 @@ export function App() {
           {r === 'lockers' && <Lockers />}
           {r === 'memberships' && <Memberships />}
           {r === 'invoices' && <Invoices />}
+          {r === 'reminders' && <Reminders />}
           {r === 'shift' && <Shift />}
           {r === 'expenses' && <Expenses />}
           {r === 'dashboard' && <Dashboard go={go} />}
@@ -112,6 +117,7 @@ export function App() {
         </>}
       </main>
       {S.sync.state === 'auth' && !S.meta.demo && <Relogin />}
+      {alertsOpen && <AlertsPanel go={go} onClose={() => setAlertsOpen(false)} />}
       <Toasts /><Dialogs />
     </div>
   );
